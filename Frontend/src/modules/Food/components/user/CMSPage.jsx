@@ -7,6 +7,7 @@ import { Button } from "@food/components/ui/button"
 import api from "@food/api"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
 import { isModuleAuthenticated } from "@food/utils/auth"
+import PolicySectionsView from "@food/components/user/PolicySectionsView"
 
 /**
  * Shared CMS display component for Help & Support (and other legal pages).
@@ -18,6 +19,7 @@ import { isModuleAuthenticated } from "@food/utils/auth"
  *   fallbackPath - Where to navigate when there's no history (default: "/user")
  *   ticketPath  - Optional page where the user can raise a support ticket (shown on support pages)
  *   loginPath   - Where to send a logged-out user who wants to raise a ticket
+ *   topContent  - Shown above the text of a policy page (e.g. a partner's cancellation charges)
  */
 export default function CMSPage({
   endpoint,
@@ -27,6 +29,7 @@ export default function CMSPage({
   fallbackPath = "/user",
   ticketPath,
   loginPath = "/user/auth/login",
+  topContent = null,
 }) {
   const navigate = useNavigate()
   const appGoBack = useAppBackNavigation()
@@ -57,6 +60,9 @@ export default function CMSPage({
             email: data.email || "",
             mobile: data.mobile || "",
             faq: data.faq || "",
+            intro: data.intro || "",
+            lastUpdated: data.lastUpdated || "",
+            extra: data.extra || null,
           })
         } else if (data.data && typeof data.data === "object" && "content" in data.data) {
           setPageData({
@@ -65,6 +71,9 @@ export default function CMSPage({
             email: data.data.email || "",
             mobile: data.data.mobile || "",
             faq: data.data.faq || "",
+            intro: data.data.intro || "",
+            lastUpdated: data.data.lastUpdated || "",
+            extra: data.data.extra || null,
           })
         }
       }
@@ -98,6 +107,44 @@ export default function CMSPage({
           Loading...
         </p>
       </div>
+    )
+  }
+
+  if (!isSupport) {
+    const hasExtra = Boolean(pageData.extra?.glance?.length || pageData.extra?.steps?.length)
+    return (
+      <AnimatedPage className="min-h-screen bg-gray-50 pb-10">
+        <div className="sticky top-0 z-50 bg-white border-b border-gray-100">
+          <div className="max-w-3xl mx-auto px-4 h-16 md:h-20 flex items-center gap-3">
+            <button
+              onClick={handleBack}
+              className="h-10 w-10 rounded-full flex items-center justify-center hover:bg-gray-100 active:scale-95 border-0 outline-none cursor-pointer"
+              aria-label="Back"
+            >
+              <ArrowLeft className="h-6 w-6 text-gray-800" />
+            </button>
+            <h1 className="text-lg md:text-xl font-bold text-gray-900">{pageData.title || defaultTitle}</h1>
+          </div>
+        </div>
+        {topContent && <div className="max-w-3xl mx-auto px-4 pt-6">{topContent}</div>}
+        {hasActualContent || hasExtra ? (
+          <PolicySectionsView
+            key={pageData.content.length}
+            content={pageData.content}
+            intro={pageData.intro}
+            lastUpdated={pageData.lastUpdated}
+            extra={pageData.extra}
+          />
+        ) : topContent ? null : (
+          <div className="text-center py-20">
+            <Lock className="w-16 h-16 text-gray-200 mx-auto mb-4" />
+            <p className="text-gray-400 font-medium">No additional content available at the moment.</p>
+          </div>
+        )}
+        <p className="text-center mt-6 text-[10px] text-gray-400 font-bold uppercase tracking-[0.2em]">
+          © {new Date().getFullYear()} Foodie. All Rights Reserved.
+        </p>
+      </AnimatedPage>
     )
   }
 
@@ -223,7 +270,20 @@ export default function CMSPage({
               </h2>
               <div className="grid gap-4">
                 {(() => {
-                  const defaultFaqs = [
+                  const defaultFaqs = module === "RESTAURANT"
+      ? [
+          { q: "How do I receive new orders?", a: "Keep the app Online. New orders ring with a popup; accept within the time shown or the order is auto-rejected." },
+          { q: "When do I get my payout?", a: "Payouts for delivered orders are settled to your bank account as per the settlement cycle shown in Finance." },
+          { q: "How do I change my menu or prices?", a: "Open Menu, edit an item and save. Some changes are approved by our team before they go live." },
+          { q: "What happens if I cancel an order?", a: "Cancelling after accepting can lead to a charge. Read the Cancellation policy in your profile." },
+        ]
+      : module === "DELIVERY"
+        ? [
+            { q: "How do I get orders?", a: "Go Online from the feed. New orders ring with a popup; accept to start the pickup." },
+            { q: "When is my payout credited?", a: "Your earnings are paid out to your bank account as shown in Pocket." },
+            { q: "What if I cannot complete an order?", a: "Contact support from Help before cancelling. Cancelling after accepting can lead to a charge." },
+          ]
+        : [
                     {
                       q: "How do I track my order?",
                       a: "You can track your order in real-time through the 'My Orders' section in your profile.",

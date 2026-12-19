@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion"
-import { openAppStore } from "./appLinks"
+import { openCmsLink } from "./appLinks"
+import useLandingCms from "./useLandingCms"
+import { landingSection } from "./landingDefaults"
 import {
   ArrowRight,
   BadgeCheck,
@@ -20,7 +22,7 @@ import {
 } from "lucide-react"
 
 const STEP_MS = 3200
-const BRAND = "#D32F2F"
+const BRAND = "var(--lp-primary, #D32F2F)"
 const EASE_OUT = [0.22, 1, 0.36, 1]
 const REVEAL_VIEWPORT = { once: true, amount: 0.2 }
 
@@ -37,6 +39,10 @@ const DELIVERY_STEPS = [
   { title: "Upload documents", description: "Profile photo, Aadhar, PAN and driving license.", icon: Camera },
   { title: "Go online & earn", description: "Once approved, switch on and start delivering.", icon: Bike },
 ]
+
+/** Admin can reword the four steps (the phone animation always has four); the icons stay. */
+const stepsWithText = (steps, texts) =>
+  steps.map((step, i) => ({ ...step, title: texts?.[i]?.title || step.title, description: texts?.[i]?.text || step.description }))
 
 /** Moves through the steps on a timer while the section is on screen. */
 function useStepCycle(length, ref) {
@@ -60,17 +66,17 @@ function StepList({ steps, active, onSelect, playing }) {
         const isActive = idx === active
         const isDone = idx < active
         return (
-          <li key={step.title}>
+          <li key={idx}>
             <button
               type="button"
               onClick={() => onSelect(idx)}
               className={`relative w-full overflow-hidden text-left flex items-center gap-3.5 rounded-2xl border px-4 py-3 transition-colors duration-300 ${
-                isActive ? "border-[#D32F2F]/60 bg-white/[0.06]" : "border-white/5 bg-white/[0.02] hover:bg-white/[0.04]"
+                isActive ? "border-(--lp-primary)/60 bg-white/[0.06]" : "border-white/5 bg-white/[0.02] hover:bg-white/[0.04]"
               }`}
             >
               <span
                 className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm transition-colors duration-300 ${
-                  isActive || isDone ? "bg-[#D32F2F] text-white" : "bg-[#1A1A1A] text-gray-400 border border-[#333]"
+                  isActive || isDone ? "bg-(--lp-primary) text-white" : "bg-[#1A1A1A] text-gray-400 border border-[#333]"
                 }`}
               >
                 {isDone ? <CheckCircle2 className="w-5 h-5" /> : idx + 1}
@@ -79,11 +85,11 @@ function StepList({ steps, active, onSelect, playing }) {
                 <span className={`block text-[15px] font-bold ${isActive ? "text-white" : "text-gray-300"}`}>{step.title}</span>
                 <span className="block text-[13px] text-gray-400 mt-0.5">{step.description}</span>
               </span>
-              <step.icon className={`w-5 h-5 shrink-0 ${isActive ? "text-[#D32F2F]" : "text-gray-600"}`} />
+              <step.icon className={`w-5 h-5 shrink-0 ${isActive ? "text-(--lp-primary)" : "text-gray-600"}`} />
               {isActive && playing && (
                 <motion.span
                   key={`progress-${active}`}
-                  className="absolute inset-x-0 bottom-0 h-[3px] bg-[#D32F2F] origin-left"
+                  className="absolute inset-x-0 bottom-0 h-[3px] bg-(--lp-primary) origin-left"
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: STEP_MS / 1000, ease: "linear" }}
@@ -333,10 +339,13 @@ function RestaurantScene({ step }) {
 export function RestaurantOnboardingSection() {
   const ref = useRef(null)
   const [active, setActive, playing] = useStepCycle(RESTAURANT_STEPS.length, ref)
+  const cms = useLandingCms()
+  const partners = cms?.partners || {}
+  const copy = landingSection(cms, "audiences").restaurant || {}
 
   return (
     <section id="partner-restaurant" ref={ref} className="pt-4 md:pt-6 pb-8 md:pb-10 px-6 bg-[#0B0B0B] relative overflow-hidden">
-      <div className="absolute top-1/2 -translate-y-1/2 -right-64 w-[720px] h-[720px] rounded-full pointer-events-none bg-[radial-gradient(circle,rgba(211,47,47,0.12),transparent_60%)]" />
+      <div className="absolute top-1/2 -translate-y-1/2 -right-64 w-[720px] h-[720px] rounded-full pointer-events-none bg-[radial-gradient(circle,color-mix(in_srgb,var(--lp-primary)_12%,transparent),transparent_60%)]" />
       <div className="max-w-7xl mx-auto relative z-10 grid lg:grid-cols-2 gap-16 items-center">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
@@ -344,24 +353,24 @@ export function RestaurantOnboardingSection() {
           viewport={REVEAL_VIEWPORT}
           transition={{ duration: 0.7, ease: EASE_OUT }}
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#D32F2F]/40 bg-[#D32F2F]/10 px-4 py-1.5 text-sm font-semibold text-[#FF6B6B] mb-5">
-            <Store className="w-4 h-4" /> Become a Restaurant Partner
+          <span className="inline-flex items-center gap-2 rounded-full border border-(--lp-primary)/40 bg-(--lp-primary)/10 px-4 py-1.5 text-sm font-semibold text-(--lp-soft) mb-5">
+            <Store className="w-4 h-4" /> {copy.badge}
           </span>
           <h2 className="text-3xl md:text-[42px] font-black mb-3 leading-tight">
-            Grow your restaurant with <span className="text-[#D32F2F]">Foodie</span>
+            {copy.title} <span className="text-(--lp-primary)">{copy.titleHighlight}</span>
           </h2>
           <p className="text-gray-400 text-base md:text-lg mb-7 max-w-xl">
-            Reach more customers for dine-in and takeaway. Register your restaurant online in four easy steps.
+            {copy.text}
           </p>
 
-          <StepList steps={RESTAURANT_STEPS} active={active} onSelect={setActive} playing={playing} />
+          <StepList steps={stepsWithText(RESTAURANT_STEPS, copy.steps)} active={active} onSelect={setActive} playing={playing} />
 
           <button
             type="button"
-            onClick={() => openAppStore("restaurant")}
-            className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-[#D32F2F] px-7 py-3.5 font-bold text-white shadow-lg shadow-[#D32F2F]/30 hover:bg-[#B71C1C] hover:-translate-y-0.5 transition-all"
+            onClick={() => openCmsLink(partners.restaurantUrl || "/food/restaurant/login")}
+            className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-(--lp-primary) px-7 py-3.5 font-bold text-white shadow-lg shadow-(color:--lp-primary)/30 hover:bg-(--lp-dark) hover:-translate-y-0.5 transition-all"
           >
-            Register your restaurant <ArrowRight className="w-5 h-5" />
+            {partners.restaurantButton || "Register your restaurant"} <ArrowRight className="w-5 h-5" />
           </button>
         </motion.div>
 
@@ -491,7 +500,7 @@ function RidingScooter() {
         transition={reduceMotion ? { duration: 0 } : { duration: 4, repeat: Infinity, ease: "linear" }}
       >
         <motion.span
-          className="flex w-12 h-12 rounded-full bg-[#D32F2F] items-center justify-center shadow-lg shadow-[#D32F2F]/40"
+          className="flex w-12 h-12 rounded-full bg-(--lp-primary) items-center justify-center shadow-lg shadow-(color:--lp-primary)/40"
           animate={reduceMotion ? {} : { y: [0, -3, 0] }}
           transition={{ duration: 0.4, repeat: Infinity }}
         >
@@ -505,10 +514,13 @@ function RidingScooter() {
 export function DeliveryOnboardingSection() {
   const ref = useRef(null)
   const [active, setActive, playing] = useStepCycle(DELIVERY_STEPS.length, ref)
+  const cms = useLandingCms()
+  const partners = cms?.partners || {}
+  const copy = landingSection(cms, "audiences").delivery || {}
 
   return (
     <section id="partner-delivery" ref={ref} className="pt-4 md:pt-6 pb-8 md:pb-10 px-6 bg-[#111] relative overflow-hidden">
-      <div className="absolute top-1/2 -translate-y-1/2 -left-64 w-[720px] h-[720px] rounded-full pointer-events-none bg-[radial-gradient(circle,rgba(211,47,47,0.12),transparent_60%)]" />
+      <div className="absolute top-1/2 -translate-y-1/2 -left-64 w-[720px] h-[720px] rounded-full pointer-events-none bg-[radial-gradient(circle,color-mix(in_srgb,var(--lp-primary)_12%,transparent),transparent_60%)]" />
       <div className="max-w-7xl mx-auto relative z-10 grid lg:grid-cols-2 gap-16 items-center">
         <motion.div
           className="order-2 lg:order-1"
@@ -531,28 +543,28 @@ export function DeliveryOnboardingSection() {
           transition={{ duration: 0.7, ease: EASE_OUT }}
         >
           <div className="flex flex-wrap gap-3 mb-5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#D32F2F]/40 bg-[#D32F2F]/10 px-4 py-1.5 text-sm font-semibold text-[#FF6B6B]">
-              <Bike className="w-4 h-4" /> Become a Delivery Partner
+            <span className="inline-flex items-center gap-2 rounded-full border border-(--lp-primary)/40 bg-(--lp-primary)/10 px-4 py-1.5 text-sm font-semibold text-(--lp-soft)">
+              <Bike className="w-4 h-4" /> {copy.badge}
             </span>
             <span className="inline-flex items-center gap-2 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-1.5 text-sm font-semibold text-yellow-300">
               <Zap className="w-4 h-4" /> Fast registration
             </span>
           </div>
           <h2 className="text-3xl md:text-[42px] font-black mb-3 leading-tight">
-            Ride with Foodie, <span className="text-[#D32F2F]">earn on your time</span>
+            {copy.title} <span className="text-(--lp-primary)">{copy.titleHighlight}</span>
           </h2>
           <p className="text-gray-400 text-base md:text-lg mb-7 max-w-xl">
-            Sign up from your phone, upload your documents and start delivering once you're approved.
+            {copy.text}
           </p>
 
-          <StepList steps={DELIVERY_STEPS} active={active} onSelect={setActive} playing={playing} />
+          <StepList steps={stepsWithText(DELIVERY_STEPS, copy.steps)} active={active} onSelect={setActive} playing={playing} />
 
           <button
             type="button"
-            onClick={() => openAppStore("delivery")}
-            className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-[#D32F2F] px-7 py-3.5 font-bold text-white shadow-lg shadow-[#D32F2F]/30 hover:bg-[#B71C1C] hover:-translate-y-0.5 transition-all"
+            onClick={() => openCmsLink(partners.deliveryUrl || "/food/delivery/login")}
+            className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-(--lp-primary) px-7 py-3.5 font-bold text-white shadow-lg shadow-(color:--lp-primary)/30 hover:bg-(--lp-dark) hover:-translate-y-0.5 transition-all"
           >
-            Become a delivery partner <ArrowRight className="w-5 h-5" />
+            {partners.deliveryButton || "Become a delivery partner"} <ArrowRight className="w-5 h-5" />
           </button>
         </motion.div>
       </div>
@@ -576,7 +588,7 @@ export function PatternDivider({ from = "#111111", to = "#ffffff", edge = false 
     >
       <div
         className="absolute inset-0 opacity-20 pointer-events-none"
-        style={{ backgroundImage: DIAMOND_PATTERN, backgroundSize: "120px 120px" }}
+        style={{ backgroundColor: BRAND, maskImage: DIAMOND_PATTERN, maskSize: "120px 120px" }}
       />
       <div className="absolute -bottom-0.5 left-0 w-full z-20">
         <svg viewBox="0 0 1440 200" className="w-full h-[50px] md:h-[90px] block" preserveAspectRatio="none">
@@ -585,7 +597,7 @@ export function PatternDivider({ from = "#111111", to = "#ffffff", edge = false 
             <path
               d="M0,150 Q720,0 1440,150"
               fill="none"
-              stroke="#D32F2F"
+              style={{ stroke: BRAND }}
               strokeOpacity="0.6"
               strokeWidth="2"
               vectorEffect="non-scaling-stroke"

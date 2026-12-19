@@ -3,6 +3,10 @@
 // are the list items, everything above them is the list header); fixed web layers (sticky header, popups, toasts,
 // sticky cart, live order strip) are siblings of the list.
 import { useBottomNavSpace } from '@/native/ui/useBottomNavSpace';
+import UserAvatar from "@food/components/user/UserAvatar";
+import BannerVideo, { isVideoUrl } from "@food/components/user/home/BannerVideo";
+import { useAppConfig } from "@/lib/appConfig";
+import { applyFilterParams, isSortOption, SORT_VALUES, toggleOption, visibleGroups, visibleQuick } from "@food/utils/homeFilters";
 import React, {
   useRef,
   useEffect,
@@ -134,7 +138,8 @@ const brandInputColor = "#f2f0ea";
 const brandBorderColor = "#e6e0d1";
 
 // The web warmed the browser cache with new Image(); natively expo-image prefetches into its disk cache.
-function preloadImageUrls(urls = []) {
+function preloadImageUrls(input = []) {
+  const urls = (Array.isArray(input) ? input : []).filter((u) => !isVideoUrl(u));
   const list = (urls || []).filter((src) => typeof src === "string" && /^https?:/i.test(src));
   if (list.length) ExpoImage.prefetch(list, "memory-disk").catch(() => {});
 }
@@ -528,7 +533,7 @@ function Glint({ width, duration, repeatDelay, via = 0.3 }) {
 }
 
 /** Hero banner track: translateX(-index * 100%) with the web's 500 ms cubic-bezier slide, swipe + tap. */
-function HeroCarousel({ slides, index, transitionEnabled, onSwipeStart, onSwipeEnd, onPress, dots }) {
+function HeroCarousel({ active, slides, index, transitionEnabled, onSwipeStart, onSwipeEnd, onPress, dots }) {
   const s = useStyles();
   const [w, setW] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
@@ -570,7 +575,12 @@ function HeroCarousel({ slides, index, transitionEnabled, onSwipeStart, onSwipeE
       <Animated.View style={{ flexDirection: "row", width: w * slides.length || "100%", height: "100%", transform: [{ translateX: x }] }}>
         {slides.map((image, i) => (
           <View key={`${i}-${image}`} style={{ width: w || "100%", height: "100%" }}>
-            <AppImage src={image} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+            {isVideoUrl(image) ? (
+              // the last slide repeats the first one for the endless loop, so only the visible one plays
+              <BannerVideo src={image} playing={active !== false && i === index} />
+            ) : (
+              <AppImage src={image} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+            )}
           </View>
         ))}
       </Animated.View>
@@ -616,6 +626,8 @@ function RiseIn({ delay, children, style }) {
     </Animated.View>
   );
 }
+
+const FILTER_GROUP_ICONS = { sort: ArrowDownUp, time: Timer, rating: Star, price: IndianRupee, trust: ShieldCheck, collections: BadgePercent };
 
 function StickyVegToggle({ vegMode, onToggle }) {
   const s = useStyles();
@@ -825,6 +837,7 @@ function HeroBannerAuto({ heroBannerImages, heroBannersData, zoneId, navigate, s
     return (
       <View style={s.heroPad}>
         <HeroCarousel
+          active={active}
           slides={slides}
           index={currentBannerIndex}
           transitionEnabled={isTransitionEnabled}
@@ -1483,6 +1496,10 @@ export default function Home({ homeMode = null, isTabActive = true }) {
   const [sortBy, setSortBy] = useState(null); // null, 'price-low', 'price-high', 'rating-high', 'rating-low'
   const [selectedCuisine, setSelectedCuisine] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  // Admin > User App Settings: quick chips and the groups of the filter sheet
+  const userCms = useAppConfig("user_app_cms");
+  const quickFilters = useMemo(() => visibleQuick(userCms), [userCms]);
+  const filterGroups = useMemo(() => visibleGroups(userCms), [userCms]);
   const [isVoiceOverlayOpen, setIsVoiceOverlayOpen] = useState(false);
   const voiceSearch = useVoiceSearch((transcript) => {
     navigate(`/food/user/search?q=${encodeURIComponent(transcript)}&mode=${homeMode === "takeaway" ? "takeaway" : "delivery"}`);
@@ -1767,18 +1784,6 @@ export default function Home({ homeMode = null, isTabActive = true }) {
   const [activeTab, setActiveTab] = useState("food");
 
   // Simple filter toggle function
-  const toggleFilter = (filterId) => {
-    setActiveFilters((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(filterId)) {
-        newSet.delete(filterId);
-      } else {
-        newSet.add(filterId);
-      }
-      return newSet;
-    });
-  };
-
   // Filter sheet: section positions for the tab rail (the web used an IntersectionObserver)
   const filterSectionY = useRef({});
   const [activeScrollSection, setActiveScrollSection] = useState("sort");
@@ -1852,47 +1857,8 @@ export default function Home({ homeMode = null, isTabActive = true }) {
           params.cuisine = filters.selectedCuisine;
         }
 
-        // Rating filters
-        if (filters.activeFilters?.has("rating-45-plus")) {
-          params.minRating = 4.5;
-        } else if (filters.activeFilters?.has("rating-4-plus")) {
-          params.minRating = 4.0;
-        } else if (filters.activeFilters?.has("rating-35-plus")) {
-          params.minRating = 3.5;
-        }
-
-        // Delivery time filters
-        if (filters.activeFilters?.has("delivery-under-30")) {
-          params.maxDeliveryTime = 30;
-        } else if (filters.activeFilters?.has("delivery-under-45")) {
-          params.maxDeliveryTime = 45;
-        }
-
-        // Distance filters
-        if (filters.activeFilters?.has("distance-under-1km")) {
-          params.radiusKm = 1.0;
-        } else if (filters.activeFilters?.has("distance-under-2km")) {
-          params.radiusKm = 2.0;
-        }
-
-        // Price filters
-        if (filters.activeFilters?.has("price-under-200")) {
-          params.maxPrice = 200;
-        } else if (filters.activeFilters?.has("price-under-500")) {
-          params.maxPrice = 500;
-        }
-
-        // Offers filter
-        if (filters.activeFilters?.has("has-offers")) {
-          params.hasOffers = "true";
-        }
-
-        // Trust filters
-        if (filters.activeFilters?.has("top-rated")) {
-          params.topRated = "true";
-        } else if (filters.activeFilters?.has("trusted")) {
-          params.trusted = "true";
-        }
+        await applyFilterParams(params, filters.activeFilters);
+        if (requestSeq !== restaurantsRequestSeqRef.current) return;
 
         if (effectiveZoneId) {
           params.zoneId = effectiveZoneId;
@@ -2849,7 +2815,7 @@ export default function Home({ homeMode = null, isTabActive = true }) {
                       onPress={() => requireLoginOr(() => navigate("/food/user/profile", { state: { from: homeFromPath } }))}
                       style={({ pressed }) => [s.takeawayAvatar, pressed && { transform: [{ scale: 0.95 }] }]}
                     >
-                      <AppImage src={userProfile?.profileImage || PROFILE_AVATAR} fallback={PROFILE_AVATAR} style={{ width: "100%", height: "100%" }} contentFit="cover" />
+                      <UserAvatar profile={userProfile} fallback={PROFILE_AVATAR} size={40} style={{ width: "100%", height: "100%" }} />
                     </Pressable>
                   </View>
                 </View>
@@ -2977,6 +2943,7 @@ export default function Home({ homeMode = null, isTabActive = true }) {
             {isDeliveryView && (
               <View style={s.filterBar}>
                 <ScrollView style={{ flexGrow: 0 }} horizontal showsHorizontalScrollIndicator={false} overScrollMode="never" contentContainerStyle={s.filterRow}>
+                  {userCms?.filterSheet?.enabled !== false && (
                   <Pressable
                     onPress={() => setIsFilterOpen(true)}
                     style={({ pressed }) => [s.filtersBtn, pressed && { transform: [{ scale: 0.95 }] }]}
@@ -2984,13 +2951,9 @@ export default function Home({ homeMode = null, isTabActive = true }) {
                     <SlidersHorizontal size={16} color={t.dark ? colors.white : colors.black} />
                     <Text style={s.filtersBtnText}>Filters</Text>
                   </Pressable>
+                  )}
 
-                  {[
-                    { id: "delivery-under-30", label: "Under 30 mins" },
-                    { id: "delivery-under-45", label: "Under 45 mins" },
-                    { id: "distance-under-1km", label: "Under 1km", icon: MapPin },
-                    { id: "distance-under-2km", label: "Under 2km", icon: MapPin },
-                  ].map((filter) => {
+                  {quickFilters.map((filter) => {
                     const Icon = filter.icon;
                     const isActive = activeFilters.has(filter.id);
                     const fg = isActive ? colors.white : t.dark ? colors.gray[300] : colors.gray[700];
@@ -3372,27 +3335,6 @@ export default function Home({ homeMode = null, isTabActive = true }) {
   const sectionLayout = (id) => (e) => {
     filterSectionY.current[id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height };
   };
-  const filterTile = (id, label, Icon, starStyle) => {
-    const active = activeFilters.has(id);
-    return (
-      <Pressable key={id} onPress={() => toggleFilter(id)} style={[filterOptionStyle(active), s.optTile]}>
-        {starStyle ? (
-          <Icon size={24} color={active ? BRAND_RED : t.dark ? colors.gray[500] : colors.gray[400]} fill={active ? BRAND_RED : "none"} />
-        ) : (
-          <Icon size={24} color={optIconColor(active)} strokeWidth={1.5} />
-        )}
-        <Text style={[s.optText, { color: optTextColor(active) }]}>{label}</Text>
-      </Pressable>
-    );
-  };
-  const filterRow = (id, label) => {
-    const active = activeFilters.has(id);
-    return (
-      <Pressable key={id} onPress={() => toggleFilter(id)} style={[filterOptionStyle(active), s.optRow]}>
-        <Text style={[s.optText, { color: optTextColor(active) }]}>{label}</Text>
-      </Pressable>
-    );
-  };
   const filtersDirty = activeFilters.size > 0 || sortBy || selectedCuisine;
 
   return (
@@ -3549,15 +3491,8 @@ export default function Home({ homeMode = null, isTabActive = true }) {
         <View style={{ flex: 1, flexDirection: "row", overflow: "hidden" }}>
           {/* Left Sidebar - Tabs */}
           <View style={s.tabRail}>
-            {[
-              { id: "sort", label: "Sort By", icon: ArrowDownUp },
-              { id: "time", label: "Time", icon: Timer },
-              { id: "rating", label: "Rating", icon: Star },
-              { id: "distance", label: "Distance", icon: MapPin },
-              { id: "price", label: "Dish Price", icon: IndianRupee },
-              { id: "offers", label: "Offers", icon: BadgePercent },
-              { id: "trust", label: "Trust", icon: ShieldCheck },
-            ].map((tab) => {
+            {filterGroups.map((group) => {
+              const tab = { id: group.id, label: group.title, icon: FILTER_GROUP_ICONS[group.id] || SlidersHorizontal };
               const Icon = tab.icon;
               const isActive =
                 activeScrollSection === tab.id ||
@@ -3594,81 +3529,30 @@ export default function Home({ homeMode = null, isTabActive = true }) {
             onScroll={onFilterScroll}
             scrollEventThrottle={32}
           >
-            {/* Sort By Tab */}
-            <View onLayout={sectionLayout("sort")} style={s.optSection}>
-              <Text style={s.optHeading}>Sort by</Text>
-              <View style={{ gap: sp(3) }}>
-                {[
-                  { id: null, label: "Relevance" },
-                  { id: "price-low", label: "Price: Low to High" },
-                  { id: "price-high", label: "Price: High to Low" },
-                  { id: "rating-high", label: "Rating: High to Low" },
-                  { id: "rating-low", label: "Rating: Low to High" },
-                ].map((option) => (
-                  <Pressable
-                    key={option.id || "relevance"}
-                    onPress={() => setSortBy(option.id)}
-                    style={[filterOptionStyle(sortBy === option.id), s.optRow]}
-                  >
-                    <Text style={[s.optText, { color: optTextColor(sortBy === option.id) }]}>{option.label}</Text>
-                  </Pressable>
-                ))}
+            {filterGroups.map((group) => (
+              <View key={group.id} onLayout={sectionLayout(group.id)} style={s.optSection}>
+                <Text style={s.optHeading}>{group.title}</Text>
+                <View style={{ gap: sp(3) }}>
+                  {group.options.map((o) => {
+                    const isSort = isSortOption(o.id);
+                    const active = isSort ? sortBy === SORT_VALUES[o.id] : activeFilters.has(o.id);
+                    return (
+                      <Pressable
+                        key={o.id}
+                        onPress={() =>
+                          isSort
+                            ? setSortBy(SORT_VALUES[o.id])
+                            : setActiveFilters((prev) => toggleOption(prev, o.id, group.type === "single" ? group.options.map((x) => x.id) : []))
+                        }
+                        style={[filterOptionStyle(active), s.optRow]}
+                      >
+                        <Text style={[s.optText, { color: optTextColor(active) }]}>{o.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
-
-            {/* Time Tab */}
-            <View onLayout={sectionLayout("time")} style={s.optSection}>
-              <Text style={s.optHeading}>{isTakeawayActive ? "Estimated Readiness" : "Estimated Time"}</Text>
-              <View style={s.optGrid}>
-                {filterTile("delivery-under-30", isTakeawayActive ? "Within 30 mins" : "Under 30 mins", Timer)}
-                {filterTile("delivery-under-45", isTakeawayActive ? "Within 45 mins" : "Under 45 mins", Timer)}
-              </View>
-            </View>
-
-            {/* Rating Tab */}
-            <View onLayout={sectionLayout("rating")} style={s.optSection}>
-              <Text style={s.optHeading}>Restaurant Rating</Text>
-              <View style={s.optGrid}>
-                {filterTile("rating-35-plus", "Rated 3.5+", Star, true)}
-                {filterTile("rating-4-plus", "Rated 4.0+", Star, true)}
-                {filterTile("rating-45-plus", "Rated 4.5+", Star, true)}
-              </View>
-            </View>
-
-            {/* Distance Tab */}
-            <View onLayout={sectionLayout("distance")} style={s.optSection}>
-              <Text style={s.optHeading}>Distance</Text>
-              <View style={s.optGrid}>
-                {filterTile("distance-under-1km", "Under 1 km", MapPin)}
-                {filterTile("distance-under-2km", "Under 2 km", MapPin)}
-              </View>
-            </View>
-
-            {/* Price Tab */}
-            <View onLayout={sectionLayout("price")} style={s.optSection}>
-              <Text style={s.optHeading}>Dish Price</Text>
-              <View style={{ gap: sp(3) }}>
-                {filterRow("price-under-200", "Under ₹200")}
-                {filterRow("price-under-500", "Under ₹500")}
-              </View>
-            </View>
-
-            {/* Trust Markers Tab */}
-            <View onLayout={sectionLayout("trust")} style={s.optSection}>
-              <Text style={s.optHeading}>Trust Markers</Text>
-              <View style={{ gap: sp(3) }}>
-                {filterRow("top-rated", "Top Rated")}
-                {filterRow("trusted", "Trusted by 1000+ users")}
-              </View>
-            </View>
-
-            {/* Offers Tab */}
-            <View onLayout={sectionLayout("offers")} style={s.optSection}>
-              <Text style={s.optHeading}>Offers</Text>
-              <View style={{ gap: sp(3) }}>
-                {filterRow("has-offers", "Restaurants with offers")}
-              </View>
-            </View>
+            ))}
           </ScrollView>
         </View>
 

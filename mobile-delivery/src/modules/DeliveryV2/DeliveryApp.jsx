@@ -30,7 +30,7 @@ import { resolveDeliveryTab } from './deliveryTabPages';
 const isDeliveryAuthPath = (p) =>
   p.includes('/login') || p.includes('/otp') || p.includes('/signup') || p.includes('/auth') || p.includes('/pending-verification');
 const isPublicLegalPath = (p) =>
-  p.includes('/privacy') || p.includes('/terms') || p.includes('/help-content') || p.includes('/help/content') || p.includes('/help-centre/support');
+  p.includes('/privacy') || p.includes('/terms') || p.includes('/cancellation-policy') || p.includes('/help-content') || p.includes('/help/content') || p.includes('/help-centre/support');
 
 function useDeliverySignedIn(pathname) {
   const [signedIn, setSignedIn] = useState(() => isModuleAuthenticated('delivery'));

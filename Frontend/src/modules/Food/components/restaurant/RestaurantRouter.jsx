@@ -15,6 +15,7 @@ const OrderDetails = lazy(() => import("@food/pages/restaurant/OrderDetails"))
 const OrdersMain = lazy(() => import("@food/pages/restaurant/OrdersMain"))
 const RestaurantOnboarding = lazy(() => import("@food/pages/restaurant/Onboarding"))
 const PrivacyPolicyPage = lazy(() => import("@food/pages/restaurant/PrivacyPolicyPage"))
+const CancellationPolicyPage = lazy(() => import("@food/pages/restaurant/CancellationPolicyPage"))
 const TermsAndConditionsPage = lazy(() => import("@food/pages/restaurant/TermsAndConditionsPage"))
 const MenuCategoriesPage = lazy(() => import("@food/pages/restaurant/MenuCategoriesPage"))
 const RestaurantStatus = lazy(() => import("@food/pages/restaurant/RestaurantStatus"))
@@ -192,6 +193,7 @@ export default function RestaurantRouter() {
         <Route path="terms" element={<TermsAndConditionsPage />} />
         <Route path="help-centre/support" element={<RestaurantSupport />} />
         <Route path="help-content" element={<CMSHelpSupportPage />} />
+        <Route path="cancellation-policy" element={<CancellationPolicyPage />} />
         </Routes>
       </Suspense>
     </div>

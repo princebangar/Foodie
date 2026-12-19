@@ -94,6 +94,11 @@ const userSchema = new mongoose.Schema(
             type: [String],
             default: []
         },
+        /** Push notifications the customer switched off in Settings (missing = on). */
+        notificationPrefs: {
+            orders: { type: Boolean, default: true },
+            offers: { type: Boolean, default: true }
+        },
         dateOfBirth: {
             type: Date,
             default: null

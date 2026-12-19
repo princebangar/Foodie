@@ -14,6 +14,7 @@ export const DELIVERY_SIGNUP_DOC_TYPES = [
   "aadharPhoto",
   "panPhoto",
   "drivingLicensePhoto",
+  "insurancePhoto",
 ]
 
 const ONBOARDING_SESSION_KEYS = [

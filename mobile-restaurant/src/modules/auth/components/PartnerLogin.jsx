@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   primaryText: { fontSize: 20, lineHeight: 26, color: colors.white },
   legal: { textAlign: "center", fontSize: 14, lineHeight: 20, color: "#414A5D" },
   legalLink: { borderBottomWidth: 1, borderStyle: "dotted", borderBottomColor: "#9CA3AF", paddingBottom: 1 },
-  otpPage: { ...StyleSheet.absoluteFillObject, zIndex: 20, backgroundColor: colors.white },
+  otpPage: { ...StyleSheet.absoluteFill, zIndex: 20, backgroundColor: colors.white },
   otpHeader: { marginLeft: 6, fontSize: 24, lineHeight: 28, color: "#1C1C1C" },
   otpText: { textAlign: "center", fontSize: 16, lineHeight: 23, color: "#1C1C1C" },
   otpBox: {

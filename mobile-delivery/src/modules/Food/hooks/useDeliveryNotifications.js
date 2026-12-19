@@ -244,6 +244,8 @@ export const useDeliveryNotifications = () => {
   }, []);
 
   const isOrderAlertMuted = useCallback((orderData) => {
+    // The speaker button in the home header: no ringing for any order while it is off
+    if (localStorage.getItem('delivery_ring_off') === 'true') return true;
     const keys = collectOrderAlertKeys(orderData);
     if (!keys.length) return false;
     return keys.some((key) => mutedOrderIdsRef.current.has(key));

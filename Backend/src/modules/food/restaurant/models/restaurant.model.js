@@ -217,6 +217,18 @@ const restaurantSchema = new mongoose.Schema(
     panImage: {
       type: String,
     },
+    // Onboarding documents. Aadhaar and bank proof are private: select false keeps them out of every
+    // normal read (the public restaurant page returns the whole document); admin asks for them explicitly.
+    ownerAadhaarNumber: { type: String, select: false },
+    ownerAadhaarImage: { type: String, select: false },
+    bankProofImage: { type: String, select: false },
+    /** Outside photo with the name board, and other photos given at sign-up. */
+    frontPhoto: { type: String },
+    onboardingPhotos: { type: [String], default: [] },
+    /** Asked for dine-in table reservations at sign-up (admin enables dining). */
+    dineInRequested: { type: Boolean, default: false },
+    /** The restaurant's own packaging charge per delivery order, up to the admin maximum. */
+    packagingCharge: { type: Number, default: 0, min: 0 },
     gstImage: {
       type: String,
     },

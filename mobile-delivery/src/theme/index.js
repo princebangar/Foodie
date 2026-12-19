@@ -5,8 +5,10 @@
 // Usage in a screen:
 //   const useStyles = makeStyles((t) => ({ card: { backgroundColor: t.dark ? colors.zinc[900] : colors.white, padding: sp(4) } }));
 //   const s = useStyles();  // re-created only when light/dark changes
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
+import * as SystemUI from 'expo-system-ui';
+import { setDarkMode } from './dark/darkMode';
 
 // ------------------------------------------------------------------ colors (Tailwind default palette)
 export const colors = {
@@ -150,7 +152,9 @@ export const fonts = {
 export const DEFAULT_FONT = fonts.poppins; // body font of global.css (Taxi screens set Outfit, see Taxi/index.css)
 
 // ------------------------------------------------------------------ light / dark
-export const USER_THEME_KEY = 'userTheme';
+// Profile > Appearance saves 'appTheme' (light | dark), like the user app. The screens themselves are written in light
+// colours; src/theme/dark/ turns them dark.
+export const USER_THEME_KEY = 'appTheme';
 export const THEME_CHANGE_EVENT = 'foodie:theme-change';
 const buildTheme = (scheme) => {
   const dark = scheme === 'dark';
@@ -169,18 +173,51 @@ const buildTheme = (scheme) => {
 const ThemeContext = createContext(buildTheme('light'));
 
 const LIGHT = buildTheme('light');
+const DARK = buildTheme('dark');
+
+const readStoredScheme = () => {
+  try {
+    return globalThis.localStorage?.getItem(USER_THEME_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+};
+
+/** Saves the choice and repaints the app. */
+export function setAppTheme(scheme) {
+  localStorage.setItem(USER_THEME_KEY, scheme);
+  globalThis.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { theme: scheme } }));
+}
 
 /**
- * The driver / owner / bus portal is light only on the web (TaxiApp MainLayout: "driver-app-root light", kept outside
- * the customer's user-app-theme), so the Captain app always uses the light theme, whatever a shared "userTheme" says.
+ * Light / dark for the whole app. The colours are put in when an element is created, so a switch draws the screens anew
+ * (the `key`); the open page and the sign-in stay, they live outside.
  */
 export function ThemeProvider({ children }) {
-  return <ThemeContext.Provider value={LIGHT}>{children}</ThemeContext.Provider>;
+  const [scheme, setScheme] = useState(() => {
+    const stored = readStoredScheme();
+    setDarkMode(stored === 'dark');
+    return stored;
+  });
+  useEffect(() => {
+    const onChange = () => {
+      const next = readStoredScheme();
+      setDarkMode(next === 'dark');
+      setScheme(next);
+    };
+    globalThis.addEventListener?.(THEME_CHANGE_EVENT, onChange);
+    return () => globalThis.removeEventListener?.(THEME_CHANGE_EVENT, onChange);
+  }, []);
+  // the window behind the app shows for a moment while the keyboard opens / closes
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(scheme === 'dark' ? '#0B0B0B' : '#FFFFFF').catch(() => {});
+  }, [scheme]);
+  return (
+    <ThemeContext.Provider value={scheme === 'dark' ? DARK : LIGHT}>
+      <React.Fragment key={scheme}>{children}</React.Fragment>
+    </ThemeContext.Provider>
+  );
 }
-export function ForceLight({ children }) {
-  return <ThemeContext.Provider value={LIGHT}>{children}</ThemeContext.Provider>;
-}
-
 export const useTheme = () => useContext(ThemeContext);
 
 /** makeStyles((t) => ({...})) -> hook returning StyleSheet styles for the current light/dark theme. */

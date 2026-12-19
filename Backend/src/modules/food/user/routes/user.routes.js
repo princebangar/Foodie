@@ -1,3 +1,4 @@
+import { userGrowthRoutes } from '../../growth/growth.routes.js';
 import express from 'express';
 import { upload } from '../../../../middleware/upload.js';
 import {
@@ -69,6 +70,8 @@ router.get('/addresses', listAddressesController);
 router.post('/addresses', addAddressController);
 router.patch('/addresses/:addressId', updateAddressController);
 router.delete('/addresses/:addressId', deleteAddressController);
+// Gift cards, rewards transfer, feedback, notification settings
+router.use(userGrowthRoutes);
 router.patch('/addresses/:addressId/default', setDefaultAddressController);
 
 

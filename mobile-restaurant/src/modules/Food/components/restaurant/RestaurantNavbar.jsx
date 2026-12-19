@@ -12,10 +12,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bell, MapPin, Search, Utensils, X } from 'lucide-react-native';
+import { Bell, MapPin, Moon, Search, Sun, Utensils, Volume2, VolumeX, X } from 'lucide-react-native';
 import { useLocation, useNavigate } from '@/lib/router';
-import { Text, TextInput } from '@/native/ui';
-import { alpha, colors, restaurantTheme, sp } from '@/theme';
+import { AppImage, Text, TextInput } from '@/native/ui';
+import { toast } from '@/lib/toast';
+import { alpha, colors, restaurantTheme, setAppTheme, sp, useTheme } from '@/theme';
 import { panelWords as sw } from '@food/utils/adminPartnerLabels';
 import { restaurantAPI } from '@food/api';
 import { formatRestaurantDisplayAddress } from '@food/utils/restaurantLocation';
@@ -118,6 +119,7 @@ export default function RestaurantNavbar({
   const routerLocation = useLocation();
   const insets = useSafeAreaInsets();
   const tabActive = useRestaurantTabActive();
+  const { dark } = useTheme();
   // native: a kept-alive tab (Orders / Inventory) shows this navbar again without mounting it; what the web loaded on
   // mount is loaded again each time the tab is shown again, keeping the old data on screen meanwhile
   const visitRef = useRef({ prev: tabActive, count: 0 });
@@ -135,7 +137,11 @@ export default function RestaurantNavbar({
   const [, setLogoUrl] = useState(null);
   const searchTimeoutRef = useRef(null);
   const { unreadCount } = useNotificationInbox('restaurant', { limit: 20, pollMs: 5 * 60 * 1000 });
-  const { newReservation, clearNewReservation } = useRestaurantNotifications();
+  const { newReservation, clearNewReservation, isMuted, setMuted } = useRestaurantNotifications();
+  const toggleSound = () => {
+    setMuted(!isMuted);
+    toast.success(isMuted ? 'Order ringing is on' : 'Order ringing is off');
+  };
 
   // Global search effect
   useEffect(() => {
@@ -376,6 +382,18 @@ export default function RestaurantNavbar({
           <View style={styles.topRow}>
             {/* Left Side - Restaurant Info */}
             <View style={styles.left}>
+              {/* Profile: opens the account / outlet menu */}
+              <Pressable
+                onPress={() => navigate('/food/restaurant/explore', { state: { from: routerLocation.pathname } })}
+                accessibilityLabel="Profile"
+                style={({ pressed }) => [styles.profileBtn, pressed && { opacity: 0.8 }]}
+              >
+                {restaurantData?.profileImage?.url ? (
+                  <AppImage src={restaurantData.profileImage.url} style={StyleSheet.absoluteFill} contentFit="cover" />
+                ) : (
+                  <Text style={styles.profileLetter}>{String(restaurantName || 'R').trim().charAt(0).toUpperCase()}</Text>
+                )}
+              </Pressable>
               <View style={styles.minW0}>
                 {/* Restaurant Name */}
                 <Text style={styles.name} numberOfLines={1}>
@@ -409,6 +427,32 @@ export default function RestaurantNavbar({
                     {isOnline ? <PingDot /> : null}
                   </View>
                   <Text style={[styles.statusText, { color: isOnline ? colors.white : alpha(colors.white, 0.7) }]}>{status}</Text>
+                </Pressable>
+              ) : null}
+
+              {/* Light / dark (also in Profile > Appearance) */}
+              {showNotifications ? (
+                <Pressable
+                  onPress={() => setAppTheme(dark ? 'light' : 'dark')}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: dark }}
+                  accessibilityLabel="Dark mode"
+                  style={({ pressed }) => [styles.bellBtn, pressed && { backgroundColor: alpha(colors.white, 0.1) }]}
+                >
+                  {dark ? <Sun size={20} color={colors.white} /> : <Moon size={20} color={colors.white} />}
+                </Pressable>
+              ) : null}
+
+              {/* Order ringing on / off */}
+              {showNotifications ? (
+                <Pressable
+                  onPress={toggleSound}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: !isMuted }}
+                  accessibilityLabel="Order ringing"
+                  style={({ pressed }) => [styles.bellBtn, pressed && { backgroundColor: alpha(colors.white, 0.1) }]}
+                >
+                  {isMuted ? <VolumeX size={20} color={colors.white} /> : <Volume2 size={20} color={colors.white} />}
                 </Pressable>
               ) : null}
 
@@ -505,7 +549,9 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   pingDot: { position: 'absolute', backgroundColor: colors.emerald[400] },
   statusText: { fontSize: 11, lineHeight: 15, fontWeight: '700', letterSpacing: -0.3, paddingHorizontal: 2 },
-  bellBtn: { padding: 10, borderRadius: 9999 },
+  bellBtn: { padding: 7, borderRadius: 9999 },
+  profileBtn: { width: 38, height: 38, borderRadius: 19, overflow: 'hidden', borderWidth: 1.5, borderColor: alpha(colors.white, 0.7), backgroundColor: alpha(colors.white, 0.18), alignItems: 'center', justifyContent: 'center' },
+  profileLetter: { fontSize: 16, lineHeight: 20, fontWeight: '800', color: colors.white },
   unreadDot: {
     position: 'absolute',
     top: 8,

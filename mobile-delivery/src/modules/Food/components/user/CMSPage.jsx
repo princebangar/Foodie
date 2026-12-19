@@ -15,6 +15,7 @@ import AnimatedPage from "@food/components/user/AnimatedPage"
 import PolicyPageLoader from "@/shared/components/PolicyPageLoader"
 import { fetchPolicyPage, readPolicyPage } from "@/shared/utils/policyPages"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
+import PolicySections, { hasPolicyBody } from "@/shared/components/PolicySections"
 import { loadBusinessSettings, getCachedSettings } from "@food/utils/businessSettings"
 import { isModuleAuthenticated } from "@food/utils/auth"
 
@@ -26,6 +27,9 @@ const toPageData = (page, defaultTitle) => ({
   email: page?.email || "",
   mobile: page?.mobile || "",
   faq: page?.faq || "",
+  intro: page?.intro || "",
+  lastUpdated: page?.lastUpdated || "",
+  extra: page?.extra || null,
 })
 
 const formatBusinessPhone = (phone) => {
@@ -65,9 +69,11 @@ export default function CMSPage({
   module = "USER",
   goBack: externalGoBack,
   fallbackPath = "/food/user",
+  topContent = null,
 }) {
   const navigate = useNavigate()
   const appGoBack = useAppBackNavigation()
+  const policyScrollRef = useRef(null)
   const t = useTheme()
   const s = useStyles()
   const { width } = useWindowDimensions()
@@ -147,7 +153,20 @@ export default function CMSPage({
   )
 
   const faqsToRender = useMemo(() => {
-    const defaultFaqs = [
+    const defaultFaqs = module === "RESTAURANT"
+      ? [
+          { q: "How do I receive new orders?", a: "Keep the app Online. New orders ring with a popup; accept within the time shown or the order is auto-rejected." },
+          { q: "When do I get my payout?", a: "Payouts for delivered orders are settled to your bank account as per the settlement cycle shown in Finance." },
+          { q: "How do I change my menu or prices?", a: "Open Menu, edit an item and save. Some changes are approved by our team before they go live." },
+          { q: "What happens if I cancel an order?", a: "Cancelling after accepting can lead to a charge. Read the Cancellation policy in your profile." },
+        ]
+      : module === "DELIVERY"
+        ? [
+            { q: "How do I get orders?", a: "Go Online from the feed. New orders ring with a popup; accept to start the pickup." },
+            { q: "When is my payout credited?", a: "Your earnings are paid out to your bank account as shown in Pocket." },
+            { q: "What if I cannot complete an order?", a: "Contact support from Help before cancelling. Cancelling after accepting can lead to a charge." },
+          ]
+        : [
       { q: "How do I track my order?", a: "You can track your order in real-time through the 'My Orders' section in your profile." },
       { q: "What if I receive a wrong item?", a: "Please contact our support immediately via call or email with your order ID for a quick resolution." },
       { q: "Can I cancel my order?", a: "Orders can only be cancelled before the restaurant starts preparing your food." },
@@ -264,8 +283,9 @@ export default function CMSPage({
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={s.scroll}>
+        <ScrollView ref={policyScrollRef} contentContainerStyle={s.scroll}>
           <FadeUp style={s.card}>
+            {topContent}
             {isSupport && (
               <View style={{ marginBottom: hasActualContent ? 40 : 0 }}>
                 <Text style={s.sectionTitle}>Contact us</Text>
@@ -290,7 +310,11 @@ export default function CMSPage({
               </View>
             )}
 
-            {hasActualContent ? (
+            {!isSupport && hasPolicyBody(pageData) ? (
+
+              <PolicySections content={pageData.content} intro={pageData.intro} lastUpdated={pageData.lastUpdated} extra={pageData.extra} scrollRef={policyScrollRef} />
+
+            ) : hasActualContent ? (
               <RenderHTML
                 contentWidth={Math.max(0, width - 32 - 48)}
                 source={{ html: dropEmptyParagraphs(pageData.content) }}

@@ -23,7 +23,7 @@ import { Animated, Dimensions, Easing, Linking, Pressable, ScrollView, StyleShee
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Bell, AlertTriangle,
+  Bell, AlertTriangle, Volume2, VolumeX,
   Plus, Minus, Navigation2, Target, Play, Square, CheckCircle2, Clock, ChevronDown,
   Contact, Phone, Navigation, Package, Power,
 } from 'lucide-react-native';
@@ -190,6 +190,14 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
   const { isWithinRange, distanceToTarget } = useProximityCheck();
   const { acceptOrder, reachPickup, pickUpOrder, reachDrop, completeDelivery, resetTrip } = useOrderManager();
   const { clearNewOrder, orderStatusUpdate, clearOrderStatusUpdate, claimedOrderId, clearClaimedOrderId, adminNotification, clearAdminNotification, isConnected: isSocketConnected, emitLocation, ringUntilHandled, stopSound, isOrderAlertMuted, toggleOrderAlertMuted, muteUiTick } = useDeliveryNotificationsContext();
+  const [ringOff, setRingOff] = useState(() => localStorage.getItem('delivery_ring_off') === 'true');
+  const toggleRing = () => {
+    const off = !ringOff;
+    localStorage.setItem('delivery_ring_off', off ? 'true' : 'false');
+    setRingOff(off);
+    if (off) stopSound?.();
+    toast.success(off ? 'Order ringing is off' : 'Order ringing is on');
+  };
 
   // Incoming-order popup. A rider with no active order gets every new offer
   // as a popup right here (ringing until accept / pass). Once they carry an
@@ -1144,24 +1152,18 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                 <AppImage src={profileImage || DEFAULT_AVATAR} style={styles.avatarImg} contentFit="cover" accessibilityLabel="Profile" />
               </Pressable>
               <OnlineToggle isOnline={isOnline} onPress={handleToggleOnline} />
-
-              {/* SIMULATION TOGGLE (dev + live, only when admin "Testing simulation for driver" is ON) */}
-              {simAllowed ? (
-                <Pressable
-                  onPress={() => setIsSimMode(!isSimMode)}
-                  accessibilityState={{ selected: isSimMode }}
-                  style={({ pressed }) => [styles.simToggle, isSimMode ? styles.simToggleOn : styles.simToggleOff, pressed && styles.pressed]}
-                >
-                  {isSimMode ? (
-                    <Pulse active style={styles.simToggleDot} />
-                  ) : (
-                    <Play size={12} color={colors.white} fill={colors.white} />
-                  )}
-                  <Text style={styles.simToggleText}>SIM</Text>
-                </Pressable>
-              ) : null}
             </View>
             <View style={styles.headerRight}>
+              {/* Order ringing on / off */}
+              <Pressable
+                onPress={toggleRing}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: !ringOff }}
+                accessibilityLabel="Order ringing"
+                style={({ pressed }) => [styles.headerBtn, ringOff ? styles.headerBtnRed : styles.headerBtnWhite, pressed && styles.pressed]}
+              >
+                {ringOff ? <VolumeX size={16} color={colors.red[400]} /> : <Volume2 size={16} color={colors.white} />}
+              </Pressable>
               <Pressable onPress={() => setShowEmergencyPopup(true)} style={({ pressed }) => [styles.headerBtn, styles.headerBtnRed, pressed && styles.pressed]}>
                 <AlertTriangle size={16} color={colors.red[500]} />
               </Pressable>
@@ -1178,6 +1180,23 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
               </Pressable>
             </View>
           </View>
+
+          {/* on its own line: next to the other buttons it pushed the bell off small screens */}
+          {/* SIMULATION TOGGLE (dev + live, only when admin "Testing simulation for driver" is ON) */}
+          {simAllowed ? (
+            <Pressable
+              onPress={() => setIsSimMode(!isSimMode)}
+              accessibilityState={{ selected: isSimMode }}
+              style={({ pressed }) => [styles.simToggle, isSimMode ? styles.simToggleOn : styles.simToggleOff, pressed && styles.pressed]}
+            >
+              {isSimMode ? (
+                <Pulse active style={styles.simToggleDot} />
+              ) : (
+                <Play size={12} color={colors.white} fill={colors.white} />
+              )}
+              <Text style={styles.simToggleText}>SIM</Text>
+            </Pressable>
+          ) : null}
 
           {/* ─── LIVE STATUS / PROGRESS BADGE ─── */}
           {currentTab === 'feed' ? (
@@ -1257,7 +1276,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
               distanceToTarget={distanceToTarget}
               eta={eta}
               onReachedPickup={reachPickup}
-              onPickedUp={(billImageUrl) => pickUpOrder(billImageUrl)}
+              onPickedUp={(billImageUrl, pickupOtp) => pickUpOrder(billImageUrl, undefined, pickupOtp)}
               onMinimize={() => setIsModalMinimized(true)}
             />
           ) : null}
@@ -1514,9 +1533,9 @@ const styles = StyleSheet.create({
     shadowRadius: 50,
     shadowOffset: { width: 0, height: 25 },
   },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 8 },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   avatar: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: alpha(colors.white, 0.2), padding: 2, overflow: 'hidden', backgroundColor: alpha(colors.white, 0.05) },
   avatarImg: { width: '100%', height: '100%', borderRadius: 18 },
   // the Captain app's duty toggle (DriverHome dutyToggle)
@@ -1529,12 +1548,12 @@ const styles = StyleSheet.create({
   toggleTextOn: { color: colors.emerald[400], marginRight: 24 },
   toggleTextOff: { color: colors.slate[400], marginLeft: 24 },
   // web: inline colours (the delivery theme repaints Tailwind orange), h-8 px-3 rounded-full gap-1.5
-  simToggle: { flexDirection: 'row', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  simToggle: { alignSelf: 'flex-start', marginLeft: 12, marginBottom: 6, flexDirection: 'row', gap: 6, paddingHorizontal: 12, height: 32, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   simToggleOn: { backgroundColor: SIM_ORANGE, borderColor: '#FDBA74', shadowColor: SIM_ORANGE, shadowOpacity: 0.45, shadowRadius: 7, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
   simToggleOff: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.4)' },
   simToggleDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.white },
   simToggleText: { fontSize: 10, lineHeight: 14, fontFamily: fonts.sora, fontWeight: '900', letterSpacing: 1, color: colors.white },
-  headerBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, elevation: 8 },
+  headerBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, elevation: 8 },
   headerBtnRed: { backgroundColor: alpha(colors.red[500], 0.1), borderColor: alpha(colors.red[500], 0.2) },
   headerBtnBlue: { backgroundColor: deliveryTheme.primarySoft, borderColor: deliveryTheme.primaryBorder },
   headerBtnWhite: { backgroundColor: alpha(colors.white, 0.1), borderColor: alpha(colors.white, 0.1) },

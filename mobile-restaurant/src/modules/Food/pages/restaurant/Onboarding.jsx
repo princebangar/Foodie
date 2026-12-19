@@ -24,9 +24,11 @@ import { alpha, colors, restaurantTheme, shadow } from "@/theme"
 import useKeyboardOffset from "@/modules/Taxi/shared/hooks/useKeyboardOffset"
 import { Input } from "@food/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@food/components/ui/select"
-import { restaurantAPI, zoneAPI, uploadAPI } from "@food/api"
+import apiClient, { restaurantAPI, zoneAPI, uploadAPI } from "@food/api"
 import { getZonesArea, rankLocationResults } from "@food/utils/zoneGeometry"
 import { RESTAURANT_CUISINES, MAX_RESTAURANT_CUISINES } from "@food/constants/dining"
+import { INDIAN_STATES, stateOfCity, suggestCities } from "@food/constants/indiaPlaces"
+import { useAppConfig } from "@/lib/appConfig"
 import { clearOnboardingFromLocalStorage, clearAllFilesFromDB, hasRestaurantStep1Progress } from "@food/utils/onboardingUtils"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 import { clearModuleAuth, clearAuthData, getModuleToken, setPendingPartnerType } from "@food/utils/auth"
@@ -103,7 +105,12 @@ const IFSC_CODE_REGEX = /^[A-Z0-9]{11}$/
 const OWNER_NAME_REGEX = /^[A-Za-z ]+$/
 const ACCOUNT_HOLDER_NAME_REGEX = /^[A-Za-z ]+$/
 const GST_LEGAL_NAME_REGEX = /^[A-Za-z ]+$/
-const CITY_OPTIONS = ["Indore", "Bhopal", "Gwalior", "Jabalpur", "Mumbai", "Pune", "Delhi", "Bangalore", "Ahmedabad", "Hyderabad", "Chennai", "Kolkata"]
+// Files added with the admin-controlled fields: state key -> FormData / profile field, upload folder
+const EXTRA_FILES = {
+  frontPhoto: { step: 2, folder: "food/restaurants/front" },
+  ownerAadhaarImage: { step: 3, folder: "food/restaurants/aadhaar" },
+  bankProofImage: { step: 3, folder: "food/restaurants/bank" },
+}
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 let onboardingFileCache = {
@@ -415,10 +422,19 @@ const saveOnboardingToLocalStorage = (step1, step2, step3, currentStep) => {
           : null,
     }
 
+    const withoutFile = (v) => (isUploadableFile(v) ? null : v || null)
     const dataToSave = {
       step1,
-      step2: serializableStep2,
-      step3: serializableStep3,
+      step2: {
+        ...serializableStep2,
+        frontPhoto: withoutFile(step2.frontPhoto),
+        otherPhotos: (step2.otherPhotos || []).filter((f) => !isUploadableFile(f)),
+      },
+      step3: {
+        ...serializableStep3,
+        ownerAadhaarImage: withoutFile(step3.ownerAadhaarImage),
+        bankProofImage: withoutFile(step3.bankProofImage),
+      },
       currentStep,
       timestamp: Date.now(),
     }
@@ -514,7 +530,7 @@ const OInput = React.forwardRef(function OInput({ style, onFocus, onBlur, disabl
 })
 
 /** Button variant="outline" className="w-full text-xs" with the Upload icon */
-function UploadButton({ onPress, style }) {
+function UploadButton({ onPress, style, label = "Upload" }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -522,7 +538,7 @@ function UploadButton({ onPress, style }) {
       style={({ pressed }) => [styles.uploadBtn, pressed && { backgroundColor: colors.gray[50] }, style]}
     >
       <Upload size={16} color={colors.gray[900]} />
-      <Text style={styles.uploadBtnText}>Upload</Text>
+      <Text style={styles.uploadBtnText}>{label}</Text>
     </Pressable>
   )
 }
@@ -798,6 +814,9 @@ export default function RestaurantOnboarding() {
     openDays: [],
     isTakeawayEnabled: false,
     isTakeawayCodEnabled: false,
+    isDineInEnabled: false,
+    frontPhoto: null,
+    otherPhotos: [],
   })
 
   const [step3, setStep3] = useState({
@@ -817,7 +836,23 @@ export default function RestaurantOnboarding() {
     ifscCode: "",
     accountHolderName: "",
     accountType: "",
+    ownerAadhaarNumber: "",
+    ownerAadhaarImage: null,
+    bankProofImage: null,
   })
+
+  // Admin > Partner Onboarding & Rules: which fields are shown and which are mandatory
+  const onboardingCfg = useAppConfig("restaurant_onboarding")
+  const fieldRules = onboardingCfg?.fields || {}
+  const shows = (key) => fieldRules[key]?.enabled !== false
+  const needs = (key) => shows(key) && fieldRules[key]?.required !== false
+  // Fields older versions never sent: only mandatory once admin's rules are loaded and say so
+  const needsNew = (key) => fieldRules[key]?.enabled === true && fieldRules[key]?.required === true
+  const cuisineOptions = onboardingCfg?.cuisines?.length ? onboardingCfg.cuisines : RESTAURANT_CUISINES
+  const maxCuisines = Number(onboardingCfg?.maxCuisines) || MAX_RESTAURANT_CUISINES
+  const maxOtherPhotos = Math.min(Number(onboardingCfg?.maxOtherPhotos) || 6, 10)
+  const [gpsLoading, setGpsLoading] = useState(false)
+  const [cityFocused, setCityFocused] = useState(false)
 
   const hasStep1UnsavedProgress = useCallback(
     () => hasRestaurantStep1Progress(step1),
@@ -1142,6 +1177,9 @@ export default function RestaurantOnboarding() {
             closingTime: normalizeTimeValue(s2.closingTime || apiData.closingTime),
             openDays: s2.openDays || apiData.openDays || [],
             isTakeawayEnabled: s2.isTakeawayEnabled || apiData.takeawaySettings?.isEnabled || false,
+            isDineInEnabled: apiData.dineInRequested || apiData.diningSettings?.isEnabled || false,
+            frontPhoto: apiData.frontPhoto || null,
+            otherPhotos: apiData.onboardingPhotos || [],
           }))
 
           setStep3((prev) => ({
@@ -1214,6 +1252,13 @@ export default function RestaurantOnboarding() {
           if (gst) setStep3((p) => ({ ...p, gstImage: gst }))
           if (fs) setStep3((p) => ({ ...p, fssaiImage: fs }))
 
+          for (const [key, { step: at }] of Object.entries(EXTRA_FILES)) {
+            const file = await getFileFromDB(key)
+            if (file) (at === 2 ? setStep2 : setStep3)((p) => ({ ...p, [key]: file }))
+          }
+          const others = (await Promise.all(Array.from({ length: 10 }, (_, i) => getFileFromDB(`otherPhoto_${i}`)))).filter(Boolean)
+          if (others.length) setStep2((p) => ({ ...p, otherPhotos: others }))
+
           const menuPromises = Array.from({ length: 10 }, (_, i) => getFileFromDB(`menuImage_${i}`))
           const restoredMenuImages = (await Promise.all(menuPromises)).filter(Boolean)
 
@@ -1271,6 +1316,17 @@ export default function RestaurantOnboarding() {
         await saveFileToDB("fssaiImage", step3.fssaiImage)
       }
 
+      for (const [key, { step: at }] of Object.entries(EXTRA_FILES)) {
+        const file = (at === 2 ? step2 : step3)[key]
+        if (isUploadableFile(file)) await saveFileToDB(key, file)
+        else if (!file) await deleteFileFromDB(key)
+      }
+      for (let i = 0; i < 10; i += 1) {
+        const file = (step2.otherPhotos || []).filter(isUploadableFile)[i]
+        if (file) await saveFileToDB(`otherPhoto_${i}`, file)
+        else await deleteFileFromDB(`otherPhoto_${i}`)
+      }
+
       await persistMenuImagesToDB(step2.menuImages || [])
     }
     saveFiles()
@@ -1315,7 +1371,7 @@ export default function RestaurantOnboarding() {
       errors.push("Primary contact number must be exactly 10 digits")
     }
     if (!hasLocationPoint) {
-      errors.push(w("Please search and select your restaurant location"))
+      errors.push(w("Please search your restaurant location or save the live GPS location"))
     } else if (isLocationOutsideZones) {
       errors.push("This location is outside our service zones")
     } else if (!step1.zoneId?.trim()) {
@@ -1326,6 +1382,9 @@ export default function RestaurantOnboarding() {
     }
     if (!step1.location?.city?.trim()) {
       errors.push("City is required")
+    }
+    if (!step1.location?.state?.trim()) {
+      errors.push("State is required")
     }
     if (!step1.location?.pincode?.trim()) {
       errors.push("Pincode is required")
@@ -1341,7 +1400,9 @@ export default function RestaurantOnboarding() {
 
     // Check menu images - must have at least one File or existing URL
     const hasMenuImages = step2.menuImages && step2.menuImages.length > 0
-    if (!hasMenuImages) {
+    if (!hasMenuImages && !needs("menuImages")) {
+      // not asked for by admin
+    } else if (!hasMenuImages) {
       errors.push("At least one menu image is required")
     } else {
       const validMenuImages = step2.menuImages.filter((img) => {
@@ -1357,7 +1418,7 @@ export default function RestaurantOnboarding() {
 
     // Check profile image - must be a File or existing URL
     if (!step2.profileImage) {
-      errors.push(w("Restaurant profile image is required"))
+      if (needs("profileImage")) errors.push(w("Restaurant profile image is required"))
     } else {
       const isValidProfileImage =
         isUploadableFile(step2.profileImage) ||
@@ -1366,6 +1427,13 @@ export default function RestaurantOnboarding() {
       if (!isValidProfileImage) {
         errors.push(w("Please upload a valid restaurant profile image"))
       }
+    }
+
+    if (needsNew("frontPhoto") && !step2.frontPhoto && !hasExistingRestaurantProfile) {
+      errors.push(w("Restaurant front photo with the name board is required"))
+    }
+    if (needsNew("otherPhotos") && !step2.otherPhotos?.length && !hasExistingRestaurantProfile) {
+      errors.push(w("Please add at least one more restaurant photo"))
     }
 
     if (!step2.openingTime?.trim()) {
@@ -1390,16 +1458,26 @@ export default function RestaurantOnboarding() {
   const validateStep3 = () => {
     const errors = []
 
+    const aadhaar = String(step3.ownerAadhaarNumber || "")
+    if (shows("ownerAadhaarNumber") && aadhaar && aadhaar.length !== 12) {
+      errors.push("Aadhaar number must be 12 digits")
+    } else if (needsNew("ownerAadhaarNumber") && !aadhaar && !hasExistingRestaurantProfile) {
+      errors.push("Owner Aadhaar number is required")
+    }
+    if (needsNew("ownerAadhaarImage") && !step3.ownerAadhaarImage && !hasExistingRestaurantProfile) {
+      errors.push("Owner Aadhaar card photo is required")
+    }
+
     if (!step3.panNumber?.trim()) {
-      errors.push("PAN number is required")
+      if (needs("panNumber")) errors.push("PAN number is required")
     } else if (!PAN_NUMBER_REGEX.test(step3.panNumber.trim().toUpperCase())) {
       errors.push("PAN number must be valid (e.g., ABCDE1234F)")
     }
-    if (!step3.nameOnPan?.trim()) {
+    if (!step3.nameOnPan?.trim() && needs("panNumber")) {
       errors.push("Name on PAN is required")
     }
     if (!step3.panImage) {
-      errors.push("PAN image is required")
+      if (needs("panImage")) errors.push("PAN image is required")
     } else {
       const isValidPanImage =
         isUploadableFile(step3.panImage) ||
@@ -1411,17 +1489,17 @@ export default function RestaurantOnboarding() {
     }
 
     if (!step3.fssaiNumber?.trim()) {
-      errors.push("FSSAI number is required")
+      if (needs("fssai")) errors.push("FSSAI number is required")
     } else if (!FSSAI_NUMBER_REGEX.test(step3.fssaiNumber.trim())) {
       errors.push("FSSAI number must contain exactly 14 digits")
     }
     if (!step3.fssaiExpiry?.trim()) {
-      errors.push("FSSAI expiry date is required")
+      if (needs("fssai") || step3.fssaiNumber?.trim()) errors.push("FSSAI expiry date is required")
     } else if (step3.fssaiExpiry < getTodayLocalYMD()) {
       errors.push("FSSAI expiry date cannot be in the past")
     }
     if (!step3.fssaiImage) {
-      errors.push("FSSAI image is required")
+      if (needs("fssai")) errors.push("FSSAI image is required")
     } else {
       const isValidFssaiImage =
         isUploadableFile(step3.fssaiImage) ||
@@ -1433,7 +1511,10 @@ export default function RestaurantOnboarding() {
     }
 
     // Validate GST details if GST registered
-    if (step3.gstRegistered) {
+    if (needsNew("gst") && !step3.gstRegistered) {
+      errors.push("GST details are required")
+    }
+    if (shows("gst") && step3.gstRegistered) {
       if (!step3.gstNumber?.trim()) {
         errors.push("GST number is required when GST registered")
       } else if (!GST_NUMBER_REGEX.test(step3.gstNumber.trim().toUpperCase())) {
@@ -1460,6 +1541,13 @@ export default function RestaurantOnboarding() {
       }
     }
 
+    if (needsNew("bankProof") && !step3.bankProofImage && !hasExistingRestaurantProfile) {
+      errors.push("Cancelled cheque or passbook photo is required")
+    }
+    // Bank details: mandatory when admin says so, and complete as soon as one of them is filled
+    if (!needs("bankDetails") && !step3.accountNumber?.trim() && !step3.ifscCode?.trim()) {
+      return errors
+    }
     if (!step3.accountNumber?.trim()) {
       errors.push("Account number is required")
     } else if (!BANK_ACCOUNT_NUMBER_REGEX.test(step3.accountNumber.trim())) {
@@ -1584,6 +1672,16 @@ export default function RestaurantOnboarding() {
             accountType: step3.accountType || "",
             isTakeawayEnabled: !isStore && step2.isTakeawayEnabled === true,
             isTakeawayCodEnabled: !isStore && step2.isTakeawayCodEnabled === true,
+            isDineInEnabled: !isStore && step2.isDineInEnabled === true,
+          }
+          if (step3.ownerAadhaarNumber) updatePayload.ownerAadhaarNumber = step3.ownerAadhaarNumber
+          for (const [key, { step: at, folder }] of Object.entries(EXTRA_FILES)) {
+            const img = await resolveImageForProfileUpdate((at === 2 ? step2 : step3)[key], folder)
+            if (img?.url) updatePayload[key] = img.url
+          }
+          if (step2.otherPhotos?.length) {
+            const photos = await Promise.all(step2.otherPhotos.map((f) => resolveImageForProfileUpdate(f, "food/restaurants/photos")))
+            updatePayload.onboardingPhotos = photos.map((x) => x?.url).filter(Boolean)
           }
 
           if (fcmToken) {
@@ -1635,28 +1733,37 @@ export default function RestaurantOnboarding() {
         formData.append("openDays", (step2.openDays || []).join(","))
         formData.append("isTakeawayEnabled", !isStore && step2.isTakeawayEnabled ? "true" : "false")
         formData.append("isTakeawayCodEnabled", !isStore && step2.isTakeawayCodEnabled ? "true" : "false")
+        formData.append("isDineInEnabled", !isStore && step2.isDineInEnabled ? "true" : "false")
+        if (step3.ownerAadhaarNumber) formData.append("ownerAadhaarNumber", step3.ownerAadhaarNumber)
+        const appendFile = async (field, file) => {
+          const prepared = await prepareUploadFile(file)
+          formData.append(field, { uri: prepared.uri, name: prepared.name, type: prepared.type })
+        }
+        for (const [key, { step: at }] of Object.entries(EXTRA_FILES)) {
+          const file = (at === 2 ? step2 : step3)[key]
+          if (isUploadableFile(file)) await appendFile(key, file)
+        }
+        for (const file of (step2.otherPhotos || []).filter(isUploadableFile)) await appendFile("otherPhotos", file)
 
         const menuFiles = (step2.menuImages || []).filter((f) => isUploadableFile(f))
-        if (menuFiles.length === 0) {
+        if (menuFiles.length === 0 && needs("menuImages")) {
           throw new Error("At least one menu image must be uploaded")
         }
         const preparedMenuFiles = await prepareUploadFiles(menuFiles)
         preparedMenuFiles.forEach((file) => formData.append("menuImages", { uri: file.uri, name: file.name, type: file.type }))
 
-        if (!isUploadableFile(step2.profileImage)) {
+        if (isUploadableFile(step2.profileImage)) {
+          const preparedProfile = await prepareUploadFile(step2.profileImage, { preset: "profile" })
+          formData.append("profileImage", { uri: preparedProfile.uri, name: preparedProfile.name, type: preparedProfile.type })
+        } else if (needs("profileImage")) {
           throw new Error(w("Restaurant profile image is required"))
         }
-        const preparedProfile = await prepareUploadFile(step2.profileImage, { preset: "profile" })
-        formData.append("profileImage", { uri: preparedProfile.uri, name: preparedProfile.name, type: preparedProfile.type })
 
         // Step 3
         formData.append("panNumber", step3.panNumber || "")
         formData.append("nameOnPan", step3.nameOnPan || "")
-        if (!isUploadableFile(step3.panImage)) {
-          throw new Error("PAN image is required")
-        }
-        const preparedPan = await prepareUploadFile(step3.panImage)
-        formData.append("panImage", { uri: preparedPan.uri, name: preparedPan.name, type: preparedPan.type })
+        if (isUploadableFile(step3.panImage)) await appendFile("panImage", step3.panImage)
+        else if (needs("panImage")) throw new Error("PAN image is required")
 
         formData.append("gstRegistered", step3.gstRegistered ? "true" : "false")
         if (step3.gstRegistered) {
@@ -1672,11 +1779,8 @@ export default function RestaurantOnboarding() {
 
         formData.append("fssaiNumber", step3.fssaiNumber || "")
         formData.append("fssaiExpiry", step3.fssaiExpiry || "")
-        if (!isUploadableFile(step3.fssaiImage)) {
-          throw new Error("FSSAI image is required")
-        }
-        const preparedFssai = await prepareUploadFile(step3.fssaiImage)
-        formData.append("fssaiImage", { uri: preparedFssai.uri, name: preparedFssai.name, type: preparedFssai.type })
+        if (isUploadableFile(step3.fssaiImage)) await appendFile("fssaiImage", step3.fssaiImage)
+        else if (needs("fssai")) throw new Error("FSSAI image is required")
 
         formData.append("accountNumber", step3.accountNumber || "")
         formData.append("ifscCode", (step3.ifscCode || "").toUpperCase())
@@ -1750,6 +1854,54 @@ export default function RestaurantOnboarding() {
       latitude: Number.isFinite(lat) ? Number(lat.toFixed(6)) : "",
       longitude: Number.isFinite(lng) ? Number(lng.toFixed(6)) : "",
     }
+  }
+
+  /** Saves where the phone is right now as the restaurant's point; the address typed by hand stays as it is. */
+  const handleUseGps = () => {
+    if (gpsLoading) return
+    setGpsLoading(true)
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        const latitude = Number(coords.latitude.toFixed(6))
+        const longitude = Number(coords.longitude.toFixed(6))
+        let found = {}
+        try {
+          const res = await apiClient.get("/food/geocode/reverse", { params: { lat: latitude, lng: longitude } })
+          const d = res?.data?.data || {}
+          const place = Array.isArray(d.results) ? d.results[0] : d.result || d
+          if (place?.address_components) found = parsePlace(place)
+        } catch {
+          // the point itself is what matters; the address can be typed
+        }
+        setStep1((prev) => {
+          const loc = prev.location || {}
+          return {
+            ...prev,
+            location: {
+              ...loc,
+              formattedAddress: loc.formattedAddress || found.formattedAddress || "",
+              area: loc.area || found.area || "",
+              city: loc.city || found.city || "",
+              state: loc.state || found.state || "",
+              pincode: loc.pincode || found.pincode || "",
+              latitude,
+              longitude,
+            },
+          }
+        })
+        setGpsLoading(false)
+        toast.success("Live GPS location saved")
+      },
+      (err) => {
+        setGpsLoading(false)
+        toast.error(
+          err?.code === 1
+            ? "Location permission is off. Allow it in phone settings to save the live location."
+            : "Could not get your location. Turn on GPS and try again.",
+        )
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    )
   }
 
   // web: autocomplete "place_changed"
@@ -2124,6 +2276,18 @@ export default function RestaurantOnboarding() {
 
               <Text style={styles.hint}>Select a suggestion to auto-fill area/city/state/pincode and coordinates.</Text>
             </View>
+            {shows("gpsLocation") ? (
+              <View style={{ gap: 6 }}>
+                <FieldLabel>Live GPS location</FieldLabel>
+                <UploadButton onPress={handleUseGps} label={gpsLoading ? "Getting location..." : hasLocationPoint ? "Update live GPS location" : "Use live GPS location"} />
+                <Text style={[styles.hint, hasLocationPoint && { color: colors.green[700] }]}>
+                  {hasLocationPoint
+                    ? `Saved: ${Number(step1.location.latitude).toFixed(5)}, ${Number(step1.location.longitude).toFixed(5)}`
+                    : w("Stand at your restaurant and tap the button. Your typed address below is saved too.")}
+                </Text>
+              </View>
+            ) : null}
+            <FieldLabel>{w("Restaurant address")}</FieldLabel>
             <OInput
               value={step1.location?.addressLine1 || ""}
               onChangeText={(text) =>
@@ -2164,35 +2328,51 @@ export default function RestaurantOnboarding() {
               }
               placeholder="Area / Sector / Locality*"
             />
-            <Select
-              value={step1.location?.city || ""}
-              onValueChange={(value) =>
-                setStep1((prev) => ({
-                  ...prev,
-                  location: { ...prev.location, city: value },
-                }))
-              }
-            >
-              <SelectTrigger style={styles.selectTrigger} textStyle={{ fontSize: 14, color: colors.gray[700] }}>
-                <SelectValue placeholder="Select City*" />
-              </SelectTrigger>
-              <SelectContent>
-                {CITY_OPTIONS.map((city) => (
-                  <SelectItem key={city} value={city}>{city}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <View style={{ gap: 12 }}>
+            <View>
               <OInput
-                value={step1.location?.state || ""}
-                onChangeText={(text) =>
-                  setStep1({
-                    ...step1,
-                    location: { ...step1.location, state: text },
-                  })
-                }
-                placeholder="State"
+                value={step1.location?.city || ""}
+                onChangeText={(text) => setStep1((prev) => ({ ...prev, location: { ...prev.location, city: text } }))}
+                onFocus={() => setCityFocused(true)}
+                onBlur={() => setCityFocused(false)}
+                placeholder="City*"
+                autoCapitalize="words"
+                autoCorrect={false}
               />
+              {cityFocused && suggestCities(step1.location?.city, step1.location?.state).length ? (
+                <View style={styles.chipWrap}>
+                  {suggestCities(step1.location?.city, step1.location?.state).map((city) => (
+                    <Pressable
+                      key={city}
+                      onPress={() => {
+                        setStep1((prev) => ({
+                          ...prev,
+                          location: { ...prev.location, city, state: stateOfCity(city) || prev.location?.state || "" },
+                        }))
+                        Keyboard.dismiss()
+                      }}
+                      style={[styles.chip, { backgroundColor: colors.gray[100], borderColor: "transparent", marginTop: 8 }]}
+                    >
+                      <Text style={[styles.pillText, { color: colors.gray[800] }]}>{city}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+            <View style={{ gap: 12 }}>
+              <Select
+                value={step1.location?.state || ""}
+                onValueChange={(value) => setStep1((prev) => ({ ...prev, location: { ...prev.location, state: value } }))}
+              >
+                <SelectTrigger style={styles.selectTrigger} textStyle={{ fontSize: 14, color: colors.gray[700] }}>
+                  <SelectValue placeholder="Select State*" />
+                </SelectTrigger>
+                <SelectContent>
+                  {/* a state found by the address search that is spelled differently stays selectable */}
+                  {[...new Set([step1.location?.state, ...INDIAN_STATES].filter(Boolean))].map((st) => (
+                    <SelectItem key={st} value={st}>{st}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <OInput
                 value={step1.location?.pincode || ""}
                 onChangeText={(text) =>
@@ -2345,13 +2525,67 @@ export default function RestaurantOnboarding() {
         </View>
       </View>
 
+      {/* Outside photo with the board + other photos (customers see them on the restaurant page) */}
+      {shows("frontPhoto") || shows("otherPhotos") ? (
+        <View style={[styles.section, { gap: 20 }]}>
+          {shows("frontPhoto") ? (
+            <View>
+              <FieldLabel>{`${w("Restaurant front photo with name board")}${needsNew("frontPhoto") ? "*" : ""}`}</FieldLabel>
+              <Text style={styles.hintNoMargin}>Take it from outside so the board can be read.</Text>
+              <UploadButton
+                style={{ marginTop: 8 }}
+                onPress={() =>
+                  openImageSourcePicker({
+                    title: "Front photo with board",
+                    fileNamePrefix: "front-photo",
+                    onSelectFile: (file) => file && setStep2((prev) => ({ ...prev, frontPhoto: file })),
+                  })
+                }
+              />
+              {renderDocPreview(step2.frontPhoto, "Front photo", () => setStep2((prev) => ({ ...prev, frontPhoto: null })))}
+            </View>
+          ) : null}
+          {shows("otherPhotos") ? (
+            <View style={{ gap: 8 }}>
+              <FieldLabel>{`${w("Other restaurant photos")}${needsNew("otherPhotos") ? "*" : " (optional)"}`}</FieldLabel>
+              {(step2.otherPhotos || []).length < maxOtherPhotos ? (
+                <UploadButton
+                  onPress={() =>
+                    openImageSourcePicker({
+                      title: w("Add restaurant photo"),
+                      fileNamePrefix: "restaurant-photo",
+                      onSelectFile: (file) =>
+                        file && setStep2((prev) => ({ ...prev, otherPhotos: [...(prev.otherPhotos || []), file].slice(0, maxOtherPhotos) })),
+                      multiple: true,
+                    })
+                  }
+                />
+              ) : null}
+              <Text style={styles.hintNoMargin}>{`${(step2.otherPhotos || []).length} of ${maxOtherPhotos} added`}</Text>
+              {(step2.otherPhotos || []).length ? (
+                <View style={styles.menuGrid}>
+                  {step2.otherPhotos.map((file, idx) => (
+                    <PreviewImage key={`${getPreviewImageUrl(file)}-${idx}`} uri={getPreviewImageUrl(file)} small style={styles.menuTile}>
+                      <RemoveImageButton
+                        onPress={() => setStep2((prev) => ({ ...prev, otherPhotos: prev.otherPhotos.filter((_, i) => i !== idx) }))}
+                        style={{ top: 4, right: 4 }}
+                      />
+                    </PreviewImage>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       {/* Operational details */}
       <View style={[styles.section, { gap: 20 }]}>
         {/* Cuisines - customers search and filter by these, dining pages show them */}
         <View>
-          <FieldLabel>{`Cuisines you serve (up to ${MAX_RESTAURANT_CUISINES})*`}</FieldLabel>
+          <FieldLabel>{`Cuisines you serve (up to ${maxCuisines})*`}</FieldLabel>
           <View style={styles.chipWrap}>
-            {RESTAURANT_CUISINES.map((cuisine) => {
+            {[...new Set([...cuisineOptions, ...(step2.cuisines || [])])].map((cuisine) => {
               const active = (step2.cuisines || []).includes(cuisine)
               return (
                 <Pressable
@@ -2360,7 +2594,7 @@ export default function RestaurantOnboarding() {
                     setStep2((prev) => {
                       const list = Array.isArray(prev.cuisines) ? prev.cuisines : []
                       if (list.includes(cuisine)) return { ...prev, cuisines: list.filter((c) => c !== cuisine) }
-                      if (list.length >= MAX_RESTAURANT_CUISINES) return prev
+                      if (list.length >= maxCuisines) return prev
                       return { ...prev, cuisines: [...list, cuisine] }
                     })
                   }}
@@ -2372,7 +2606,7 @@ export default function RestaurantOnboarding() {
               )
             })}
           </View>
-          <Text style={styles.hint}>{`${(step2.cuisines || []).length} of ${MAX_RESTAURANT_CUISINES} selected`}</Text>
+          <Text style={styles.hint}>{`${(step2.cuisines || []).length} of ${maxCuisines} selected`}</Text>
         </View>
 
         {/* Timings */}
@@ -2436,7 +2670,7 @@ export default function RestaurantOnboarding() {
       </View>
 
       {/* Takeaway Service Toggle — not offered to My Store partners */}
-      {!isStore ? (
+      {!isStore && shows("takeaway") ? (
         <View style={styles.section}>
           <View style={styles.takeawayRow}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -2459,6 +2693,30 @@ export default function RestaurantOnboarding() {
           </View>
         </View>
       ) : null}
+      {!isStore && shows("dineIn") ? (
+        <View style={styles.section}>
+          <View style={styles.takeawayRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={styles.labelRow}>
+                <CalendarIcon size={16} color={colors.green[600]} />
+                <Text style={styles.takeawayTitle}>Dine-in table reservations</Text>
+              </View>
+              <Text style={[styles.hintNoMargin, { lineHeight: 18 }]}>
+                Customers can book a table. Our team activates dine-in after checking your details.
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: step2.isDineInEnabled }}
+              accessibilityLabel="Dine-in table reservations"
+              onPress={() => setStep2((prev) => ({ ...prev, isDineInEnabled: !prev.isDineInEnabled }))}
+              style={[styles.switchTrack, { backgroundColor: step2.isDineInEnabled ? colors.green[600] : colors.gray[200] }]}
+            >
+              <View style={[styles.switchThumb, { transform: [{ translateX: step2.isDineInEnabled ? 20 : 0 }] }]} />
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </View>
   )
 
@@ -2471,6 +2729,42 @@ export default function RestaurantOnboarding() {
 
   const renderStep3 = () => (
     <View style={styles.stepStack}>
+      {shows("ownerAadhaarNumber") || shows("ownerAadhaarImage") ? (
+        <View style={[styles.section, { gap: 16 }]}>
+          <Text style={styles.h2}>Owner Aadhaar</Text>
+          <Text style={styles.hintNoMargin}>{`Owner name: ${step1.ownerName || "-"}`}</Text>
+          {shows("ownerAadhaarNumber") ? (
+            <View>
+              <FieldLabel>{`Aadhaar number${needsNew("ownerAadhaarNumber") ? "*" : ""}`}</FieldLabel>
+              <OInput
+                value={step3.ownerAadhaarNumber || ""}
+                onChangeText={(text) => setStep3((prev) => ({ ...prev, ownerAadhaarNumber: text.replace(/\D/g, "").slice(0, 12) }))}
+                inputMode="numeric"
+                style={styles.mt1}
+                placeholder={hasExistingRestaurantProfile ? "Enter only to change it" : "12 digit Aadhaar number"}
+              />
+            </View>
+          ) : null}
+          {shows("ownerAadhaarImage") ? (
+            <View>
+              <FieldLabel>{`Aadhaar card photo${needsNew("ownerAadhaarImage") ? "*" : ""}`}</FieldLabel>
+              <UploadButton
+                style={{ marginTop: 8 }}
+                onPress={() =>
+                  openImageSourcePicker({
+                    title: "Upload Aadhaar card",
+                    fileNamePrefix: "owner-aadhaar",
+                    onSelectFile: (file) => file && setStep3((prev) => ({ ...prev, ownerAadhaarImage: file })),
+                  })
+                }
+              />
+              {renderDocPreview(step3.ownerAadhaarImage, "Aadhaar card", () => setStep3((prev) => ({ ...prev, ownerAadhaarImage: null })))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      {shows("panNumber") || shows("panImage") ? (
       <View style={[styles.section, { gap: 16 }]}>
         <Text style={styles.h2}>PAN details</Text>
         <View style={{ gap: 16 }}>
@@ -2515,7 +2809,9 @@ export default function RestaurantOnboarding() {
           {renderDocPreview(step3.panImage, "PAN document", () => setStep3((prev) => ({ ...prev, panImage: null })))}
         </View>
       </View>
+      ) : null}
 
+      {shows("gst") ? (
       <View style={[styles.section, { gap: 16 }]}>
         <Text style={styles.h2}>GST details</Text>
         <View style={styles.gstRow}>
@@ -2572,6 +2868,9 @@ export default function RestaurantOnboarding() {
         ) : null}
       </View>
 
+      ) : null}
+
+      {shows("fssai") ? (
       <View style={[styles.section, { gap: 16 }]}>
         <Text style={styles.h2}>FSSAI details</Text>
         <View style={{ gap: 16 }}>
@@ -2623,7 +2922,9 @@ export default function RestaurantOnboarding() {
         />
         {renderDocPreview(step3.fssaiImage, "FSSAI document", () => setStep3((prev) => ({ ...prev, fssaiImage: null })))}
       </View>
+      ) : null}
 
+      {shows("bankDetails") ? (
       <View style={[styles.section, { gap: 16 }]}>
         <Text style={styles.h2}>Bank account details</Text>
         <View style={{ gap: 16 }}>
@@ -2672,7 +2973,24 @@ export default function RestaurantOnboarding() {
           placeholder="Account holder name"
           autoCapitalize="words"
         />
+        {shows("bankProof") ? (
+          <View>
+            <FieldLabel>{`Cancelled cheque or passbook photo${needsNew("bankProof") ? "*" : ""}`}</FieldLabel>
+            <UploadButton
+              style={{ marginTop: 8 }}
+              onPress={() =>
+                openImageSourcePicker({
+                  title: "Cancelled cheque or passbook",
+                  fileNamePrefix: "bank-proof",
+                  onSelectFile: (file) => file && setStep3((prev) => ({ ...prev, bankProofImage: file })),
+                })
+              }
+            />
+            {renderDocPreview(step3.bankProofImage, "Bank proof", () => setStep3((prev) => ({ ...prev, bankProofImage: null })))}
+          </View>
+        ) : null}
       </View>
+      ) : null}
     </View>
   )
 

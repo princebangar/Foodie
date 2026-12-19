@@ -1,3 +1,4 @@
+import { restaurantGrowthRoutes } from '../../growth/growth.routes.js';
 import express from 'express';
 import { upload } from '../../../../middleware/upload.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
@@ -96,7 +97,11 @@ const uploadFields = upload.fields([
     { name: 'panImage', maxCount: 1 },
     { name: 'gstImage', maxCount: 1 },
     { name: 'fssaiImage', maxCount: 1 },
-    { name: 'menuImages', maxCount: 10 }
+    { name: 'menuImages', maxCount: 10 },
+    { name: 'frontPhoto', maxCount: 1 },
+    { name: 'otherPhotos', maxCount: 10 },
+    { name: 'ownerAadhaarImage', maxCount: 1 },
+    { name: 'bankProofImage', maxCount: 1 }
 ]);
 
 router.post('/register', uploadFields, registerRestaurantController);
@@ -144,6 +149,8 @@ router.put('/outlet-timings', authMiddleware, requireApprovedRestaurant, async (
     next();
 }, upsertCurrentRestaurantOutletTimingsController);
 router.get('/finance', authMiddleware, requireApprovedRestaurant, getRestaurantFinanceController);
+// Own offers, paid promotion, packaging charge, deductions
+router.use('/growth', authMiddleware, requireApprovedRestaurant, restaurantGrowthRoutes);
 router.post('/withdraw', authMiddleware, requireApprovedRestaurant, createWithdrawalRequestController);
 router.get('/withdrawals', authMiddleware, requireApprovedRestaurant, listMyWithdrawalsController);
 router.post(

@@ -11,12 +11,16 @@ import {
   Briefcase,
   Trash2,
   AlertTriangle,
-  Power
+  Power,
+  FileText,
+  Moon,
+  Sun
 } from "lucide-react-native"
 import { useNavigate } from "@/lib/router"
 import { AppImage, Dialog, Text, TextInput, useBottomNavSpace } from "@/native/ui"
 import { LinearGradient } from "expo-linear-gradient"
-import { alpha, colors, deliveryTheme, fonts, shadow } from "@/theme"
+import { alpha, colors, deliveryTheme, fonts, shadow, useTheme } from "@/theme"
+import AppearanceDialog from "@/shared/components/AppearanceDialog"
 import useKeyboardOffset from "@/modules/Taxi/shared/hooks/useKeyboardOffset"
 import { deliveryAPI, authAPI } from "@food/api"
 import { showUserFacingApiError } from "@/shared/utils/apiError"
@@ -43,6 +47,8 @@ export const ProfileV2 = () => {
   const tabActive = useDeliveryTabActive()
   const bottomSpace = useBottomNavSpace()
   const keyboardOffset = useKeyboardOffset()
+  const { dark } = useTheme()
+  const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [referralStats, setReferralStats] = useState(null)
@@ -63,6 +69,7 @@ export const ProfileV2 = () => {
     setShowLogoutConfirm(false)
     setDeleteAccountOpen(false)
     setShowBalanceWarning(false)
+    setAppearanceOpen(false)
   }, [tabActive])
 
   // Fetch profile data
@@ -229,6 +236,24 @@ export const ProfileV2 = () => {
 
           {/* Sections */}
           <View style={{ gap: 16 }}>
+            {/* Settings */}
+            <View>
+              <Text style={styles.sectionTitle}>SETTINGS</Text>
+              <Pressable
+                onPress={() => setAppearanceOpen(true)}
+                style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.gray[50] }]}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  {dark ? <Moon size={20} color={colors.gray[700]} /> : <Sun size={20} color={colors.gray[700]} />}
+                  <Text style={styles.navText}>Appearance</Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "600", color: colors.gray[500] }}>{dark ? "Dark" : "Light"}</Text>
+                  <ChevronRight size={20} color={colors.gray[300]} />
+                </View>
+              </Pressable>
+            </View>
+
             {/* Support Section */}
             <View>
               <Text style={styles.sectionTitle}>SUPPORT</Text>
@@ -239,6 +264,46 @@ export const ProfileV2 = () => {
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <Ticket size={20} color={colors.gray[700]} />
                   <Text style={styles.navText}>Support tickets</Text>
+                </View>
+                <ChevronRight size={20} color={colors.gray[300]} />
+              </Pressable>
+              <Pressable
+                onPress={() => navigate("/food/delivery/help/content")}
+                style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.gray[50] }]}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <FileText size={20} color={colors.gray[700]} />
+                  <Text style={styles.navText}>Help & FAQs</Text>
+                </View>
+                <ChevronRight size={20} color={colors.gray[300]} />
+              </Pressable>
+              <Pressable
+                onPress={() => navigate("/food/delivery/cancellation-policy")}
+                style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.gray[50] }]}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <FileText size={20} color={colors.gray[700]} />
+                  <Text style={styles.navText}>Cancellation & Refund policy</Text>
+                </View>
+                <ChevronRight size={20} color={colors.gray[300]} />
+              </Pressable>
+              <Pressable
+                onPress={() => navigate("/food/delivery/terms")}
+                style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.gray[50] }]}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <FileText size={20} color={colors.gray[700]} />
+                  <Text style={styles.navText}>Terms of Service</Text>
+                </View>
+                <ChevronRight size={20} color={colors.gray[300]} />
+              </Pressable>
+              <Pressable
+                onPress={() => navigate("/food/delivery/privacy")}
+                style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.gray[50] }]}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <FileText size={20} color={colors.gray[700]} />
+                  <Text style={styles.navText}>Privacy Policy</Text>
                 </View>
                 <ChevronRight size={20} color={colors.gray[300]} />
               </Pressable>
@@ -287,6 +352,8 @@ export const ProfileV2 = () => {
           </View>
         </View>
       </ScrollView>
+
+      <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} accent={PRIMARY} />
 
       {/* Logout Confirm Popup — Prince (26 Oct): the Captain app's log-out popup (glow + power icon, Cancel | Log out),
           in the delivery blue, keeping this app's second button "Logout from all devices" */}

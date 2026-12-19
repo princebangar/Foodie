@@ -32,7 +32,19 @@ import {
   prefetchModuleFcmToken,
 } from "@food/utils/firebaseMessaging"
 
+import { useAppConfig } from "@/lib/appConfig"
+import { expiryToIso } from "../../utils/insuranceDate"
+
 const debugError = () => { }
+
+// document -> its field in Admin > Partner Onboarding & Rules
+const DOC_RULES = {
+  profilePhoto: { rule: "profilePhoto", label: "Profile Photo" },
+  aadharPhoto: { rule: "aadhaarPhoto", label: "Aadhar Card Photo" },
+  panPhoto: { rule: "panPhoto", label: "PAN Card Photo" },
+  drivingLicensePhoto: { rule: "drivingLicensePhoto", label: "Driving License Photo" },
+  insurancePhoto: { rule: "insuranceCopy", label: "Insurance Copy Photo", isNew: true },
+}
 
 const createEmptyPreviewState = () =>
   DELIVERY_SIGNUP_DOC_TYPES.reduce((acc, docType) => {
@@ -40,7 +52,7 @@ const createEmptyPreviewState = () =>
     return acc
   }, {})
 
-function DocumentUpload({ docType, label, required = true, isUploading, previewSrc, onCamera, onGallery, onRemove }) {
+function DocumentUpload({ docType, label, required = true, isUploading, previewSrc, onCamera, onGallery, onRemove, cameraOnly }) {
   const uploaded = Boolean(previewSrc)
 
   return (
@@ -87,6 +99,7 @@ function DocumentUpload({ docType, label, required = true, isUploading, previewS
                 <Camera size={16} color={colors.white} />
                 <Text style={styles.pickText}>Take Photo</Text>
               </Pressable>
+              {cameraOnly ? null : (
               <Pressable
                 onPress={() => onGallery(docType)}
                 style={({ pressed }) => [styles.pickBtn, { backgroundColor: "#15498B" }, pressed && { transform: [{ scale: 0.95 }] }]}
@@ -94,6 +107,7 @@ function DocumentUpload({ docType, label, required = true, isUploading, previewS
                 <ImageIcon size={16} color={colors.white} />
                 <Text style={styles.pickText}>Gallery</Text>
               </Pressable>
+              )}
             </View>
           ) : null}
         </View>
@@ -109,6 +123,12 @@ export default function SignupStep2() {
   const [previewUrls, setPreviewUrls] = useState(createEmptyPreviewState)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [uploading, setUploading] = useState({})
+  const rules = useAppConfig("delivery_onboarding")?.fields || {}
+  const visibleDocs = DELIVERY_SIGNUP_DOC_TYPES.filter((d) => rules[DOC_RULES[d].rule]?.enabled !== false)
+  const isRequired = (d) => {
+    const r = rules[DOC_RULES[d].rule]
+    return DOC_RULES[d].isNew ? r?.enabled === true && r?.required === true : r?.required !== false
+  }
 
   useEffect(() => {
     prefetchModuleFcmToken("delivery")
@@ -220,8 +240,9 @@ export default function SignupStep2() {
   const handleSubmit = async () => {
     const resolvedDocuments = await getAllSignupDocumentsFromDB()
 
-    const missingDocument = DELIVERY_SIGNUP_DOC_TYPES.find((docType) => !resolvedDocuments[docType])
+    const missingDocument = visibleDocs.find((docType) => isRequired(docType) && !resolvedDocuments[docType])
     if (missingDocument) {
+      toast.error(`${DOC_RULES[missingDocument].label} is required`)
       return
     }
 
@@ -241,12 +262,11 @@ export default function SignupStep2() {
 
     const { fcmToken, platform } = await collectFcmTokenForSignup("delivery")
 
-    const [profilePhoto, aadharPhoto, panPhoto, drivingLicensePhoto] = await Promise.all([
-      prepareUploadFile(resolvedDocuments.profilePhoto, { preset: "profile" }),
-      prepareUploadFile(resolvedDocuments.aadharPhoto),
-      prepareUploadFile(resolvedDocuments.panPhoto),
-      prepareUploadFile(resolvedDocuments.drivingLicensePhoto),
-    ])
+    const prepared = await Promise.all(
+      visibleDocs
+        .filter((d) => resolvedDocuments[d])
+        .map(async (d) => [d, await prepareUploadFile(resolvedDocuments[d], d === "profilePhoto" ? { preset: "profile" } : {})]),
+    )
     const asPart = (f) => ({ uri: f.uri, name: f.name, type: f.type })
 
     const formData = new FormData()
@@ -267,10 +287,12 @@ export default function SignupStep2() {
     }
     if (details.panNumber) formData.append("panNumber", details.panNumber)
     if (details.aadharNumber) formData.append("aadharNumber", details.aadharNumber)
-    formData.append("profilePhoto", asPart(profilePhoto))
-    formData.append("aadharPhoto", asPart(aadharPhoto))
-    formData.append("panPhoto", asPart(panPhoto))
-    formData.append("drivingLicensePhoto", asPart(drivingLicensePhoto))
+    if (details.alternatePhone) formData.append("alternatePhone", details.alternatePhone)
+    if (details.insuranceCompany) formData.append("insuranceCompany", details.insuranceCompany)
+    if (details.insurancePolicyNumber) formData.append("insurancePolicyNumber", details.insurancePolicyNumber)
+    const expiry = expiryToIso(details.insuranceExpiry)
+    if (expiry) formData.append("insuranceExpiry", expiry)
+    for (const [field, file] of prepared) formData.append(field, asPart(file))
 
     if (fcmToken) {
       formData.append("fcmToken", fcmToken)
@@ -329,7 +351,7 @@ export default function SignupStep2() {
     }
   }
 
-  const allDocumentsUploaded = DELIVERY_SIGNUP_DOC_TYPES.every((docType) => hasUploadedDoc(docType))
+  const allDocumentsUploaded = visibleDocs.every((docType) => !isRequired(docType) || hasUploadedDoc(docType))
   const submitDisabled = isSubmitting || !allDocumentsUploaded
 
   const docProps = (docType) => ({
@@ -357,10 +379,15 @@ export default function SignupStep2() {
         </View>
 
         <View style={{ gap: 16 }}>
-          <DocumentUpload {...docProps("profilePhoto")} label="Profile Photo" required={true} />
-          <DocumentUpload {...docProps("aadharPhoto")} label="Aadhar Card Photo" required={true} />
-          <DocumentUpload {...docProps("panPhoto")} label="PAN Card Photo" required={true} />
-          <DocumentUpload {...docProps("drivingLicensePhoto")} label="Driving License Photo" required={true} />
+          {visibleDocs.map((d) => (
+            <DocumentUpload
+              key={d}
+              {...docProps(d)}
+              label={isRequired(d) ? DOC_RULES[d].label : `${DOC_RULES[d].label} (Optional)`}
+              required={isRequired(d)}
+              cameraOnly={d === "profilePhoto" && rules.profilePhotoLiveOnly?.enabled === true}
+            />
+          ))}
 
           <Pressable
             onPress={handleSubmit}

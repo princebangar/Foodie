@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Save, Loader2, Settings, Clock, Truck, ShoppingBag } from "lucide-react";
+import { Save, Loader2, Settings, Clock, Truck, ShoppingBag, UtensilsCrossed } from "lucide-react";
 import { Button } from "@food/components/ui/button";
 import { Input } from "@food/components/ui/input";
 import { Label } from "@food/components/ui/label";
@@ -42,29 +42,27 @@ const sanitizeMinutesInput = (value) => {
   return withoutLeadingZeros;
 };
 
+const WINDOWS = [
+  { key: "deliveryAcceptOrderTimeMinutes", title: "Delivery Accept Order Time", note: "Delivery orders only.", icon: Truck, tint: "bg-blue-50 text-blue-600", placeholder: "e.g. 4" },
+  { key: "takeawayAcceptOrderTimeMinutes", title: "Takeaway Accept Order Time", note: "Takeaway orders only.", icon: ShoppingBag, tint: "bg-amber-50 text-amber-600", placeholder: "e.g. 6" },
+  { key: "diningAcceptOrderTimeMinutes", title: "Dine-in Table Reservation Accept Time", note: "Dine-in table bookings only.", icon: UtensilsCrossed, tint: "bg-emerald-50 text-emerald-600", placeholder: "e.g. 10" },
+];
+
 export default function RestaurantSettings() {
   const [loading, setLoading] = useState(true);
-  const [savingDelivery, setSavingDelivery] = useState(false);
-  const [savingTakeaway, setSavingTakeaway] = useState(false);
-  const [savedDeliveryMinutes, setSavedDeliveryMinutes] = useState("");
-  const [savedTakeawayMinutes, setSavedTakeawayMinutes] = useState("");
-  const [deliveryAcceptOrderTimeMinutes, setDeliveryAcceptOrderTimeMinutes] = useState("");
-  const [takeawayAcceptOrderTimeMinutes, setTakeawayAcceptOrderTimeMinutes] = useState("");
-
-  const applyLoadedSettings = (data) => {
-    const delivery = clampMinutesString(data.deliveryAcceptOrderTimeMinutes);
-    const takeaway = clampMinutesString(data.takeawayAcceptOrderTimeMinutes);
-    setSavedDeliveryMinutes(delivery);
-    setSavedTakeawayMinutes(takeaway);
-    setDeliveryAcceptOrderTimeMinutes(delivery);
-    setTakeawayAcceptOrderTimeMinutes(takeaway);
-  };
+  const [saving, setSaving] = useState({});
+  const [saved, setSaved] = useState({});
+  const [values, setValues] = useState({});
 
   const fetchSettings = async () => {
     try {
       setLoading(true);
       const res = await adminAPI.getRestaurantSettings();
-      applyLoadedSettings(res?.data?.data || {});
+      const data = res?.data?.data || {};
+      const next = {};
+      WINDOWS.forEach((w) => { next[w.key] = clampMinutesString(data[w.key]); });
+      setSaved(next);
+      setValues(next);
     } catch (_error) {
       toast.error("Failed to load restaurant settings");
     } finally {
@@ -76,85 +74,33 @@ export default function RestaurantSettings() {
     fetchSettings();
   }, []);
 
-  const handleMinutesChange = (setter) => (e) => {
-    setter(sanitizeMinutesInput(e.target.value));
-  };
-
   const isValidMinutesValue = (value) => {
     if (value === "" || value == null) return false;
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed >= MIN_MINUTES && parsed <= MAX_MINUTES;
   };
 
-  const validateMinutes = (value, label) => {
-    if (value === "" || value == null) {
-      toast.error(`${label} is required (${MIN_MINUTES}–${MAX_MINUTES} minutes)`);
-      return null;
+  const handleSave = async (w) => {
+    const value = values[w.key];
+    if (!isValidMinutesValue(value)) {
+      toast.error(`${w.title} must be between ${MIN_MINUTES} and ${MAX_MINUTES} minutes (0 is not allowed)`);
+      return;
     }
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed) || parsed < MIN_MINUTES || parsed > MAX_MINUTES) {
-      toast.error(`${label} must be between ${MIN_MINUTES} and ${MAX_MINUTES} minutes (0 is not allowed)`);
-      return null;
-    }
-    return parsed;
-  };
-
-  const deliveryHasChanges = deliveryAcceptOrderTimeMinutes !== savedDeliveryMinutes;
-  const takeawayHasChanges = takeawayAcceptOrderTimeMinutes !== savedTakeawayMinutes;
-  const canSaveDelivery =
-    deliveryHasChanges && isValidMinutesValue(deliveryAcceptOrderTimeMinutes);
-  const canSaveTakeaway =
-    takeawayHasChanges && isValidMinutesValue(takeawayAcceptOrderTimeMinutes);
-
-  const handleSaveDelivery = async () => {
-    const parsed = validateMinutes(deliveryAcceptOrderTimeMinutes, "Delivery accept order time");
-    if (parsed == null) return;
-
     try {
-      setSavingDelivery(true);
-      const res = await adminAPI.updateRestaurantSettings({
-        deliveryAcceptOrderTimeMinutes: parsed,
-      });
+      setSaving((s) => ({ ...s, [w.key]: true }));
+      const res = await adminAPI.updateRestaurantSettings({ [w.key]: Number(value) });
       if (res?.data?.success) {
-        const saved = clampMinutesString(
-          res?.data?.data?.deliveryAcceptOrderTimeMinutes ?? parsed
-        );
-        setSavedDeliveryMinutes(saved);
-        setDeliveryAcceptOrderTimeMinutes(saved);
-        toast.success("Delivery accept order time saved");
+        const v = clampMinutesString(res?.data?.data?.[w.key] ?? value);
+        setSaved((s) => ({ ...s, [w.key]: v }));
+        setValues((s) => ({ ...s, [w.key]: v }));
+        toast.success(`${w.title} saved`);
       } else {
-        toast.error(res?.data?.message || "Failed to save delivery settings");
+        toast.error(res?.data?.message || "Failed to save settings");
       }
     } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to save delivery settings");
+      toast.error(error?.response?.data?.message || "Failed to save settings");
     } finally {
-      setSavingDelivery(false);
-    }
-  };
-
-  const handleSaveTakeaway = async () => {
-    const parsed = validateMinutes(takeawayAcceptOrderTimeMinutes, "Takeaway accept order time");
-    if (parsed == null) return;
-
-    try {
-      setSavingTakeaway(true);
-      const res = await adminAPI.updateRestaurantSettings({
-        takeawayAcceptOrderTimeMinutes: parsed,
-      });
-      if (res?.data?.success) {
-        const saved = clampMinutesString(
-          res?.data?.data?.takeawayAcceptOrderTimeMinutes ?? parsed
-        );
-        setSavedTakeawayMinutes(saved);
-        setTakeawayAcceptOrderTimeMinutes(saved);
-        toast.success("Takeaway accept order time saved");
-      } else {
-        toast.error(res?.data?.message || "Failed to save takeaway settings");
-      }
-    } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to save takeaway settings");
-    } finally {
-      setSavingTakeaway(false);
+      setSaving((s) => ({ ...s, [w.key]: false }));
     }
   };
 
@@ -181,101 +127,53 @@ export default function RestaurantSettings() {
             <div>
               <h2 className="text-lg font-semibold text-slate-900">Accept Order Time</h2>
               <p className="text-sm text-slate-500 mt-1">
-                Set separate accept windows for delivery and takeaway orders before auto-rejection.
+                Set separate accept windows for delivery, takeaway and dine-in table reservations before auto-rejection.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="rounded-xl border border-slate-200 p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
-                  <Truck className="w-4 h-4 text-blue-600" />
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            {WINDOWS.map((w) => {
+              const Icon = w.icon;
+              const busy = !!saving[w.key];
+              const canSave = values[w.key] !== saved[w.key] && isValidMinutesValue(values[w.key]);
+              return (
+                <div key={w.key} className="rounded-xl border border-slate-200 p-5 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${w.tint}`}>
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <h3 className="text-base font-semibold text-slate-900">{w.title}</h3>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor={w.key}>Time limit (minutes)</Label>
+                    <Input
+                      id={w.key}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[1-9][0-9]*"
+                      value={values[w.key] ?? ""}
+                      onChange={(e) => setValues((s) => ({ ...s, [w.key]: sanitizeMinutesInput(e.target.value) }))}
+                      disabled={loading || busy}
+                      placeholder={saved[w.key] ? undefined : w.placeholder}
+                    />
+                    <p className="text-xs text-slate-500">
+                      {saved[w.key]
+                        ? `Currently set: ${saved[w.key]} min.`
+                        : "No time set yet. Enter a value between 1–60 minutes."}{" "}
+                      Allowed range: {MIN_MINUTES}–{MAX_MINUTES} (0 not allowed). {w.note}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() => handleSave(w)}
+                    disabled={!canSave || busy || loading}
+                    className="bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-2"
+                  >
+                    {busy ? (<><Loader2 className="w-4 h-4 animate-spin" />Saving...</>) : (<><Save className="w-4 h-4" />Save Settings</>)}
+                  </Button>
                 </div>
-                <h3 className="text-base font-semibold text-slate-900">Delivery Accept Order Time</h3>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="deliveryAcceptOrderTimeMinutes">Time limit (minutes)</Label>
-                <Input
-                  id="deliveryAcceptOrderTimeMinutes"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[1-9][0-9]*"
-                  value={deliveryAcceptOrderTimeMinutes}
-                  onChange={handleMinutesChange(setDeliveryAcceptOrderTimeMinutes)}
-                  disabled={loading || savingDelivery}
-                  placeholder={savedDeliveryMinutes ? undefined : "e.g. 4"}
-                />
-                <p className="text-xs text-slate-500">
-                  {savedDeliveryMinutes
-                    ? `Currently set: ${savedDeliveryMinutes} min. Click the field, clear it, then enter a new value.`
-                    : "No time set yet. Enter a value between 1–60 minutes."}{" "}
-                  Allowed range: {MIN_MINUTES}–{MAX_MINUTES} (0 not allowed). Delivery orders only.
-                </p>
-              </div>
-              <Button
-                onClick={handleSaveDelivery}
-                disabled={!canSaveDelivery || savingDelivery || loading}
-                className="bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-2"
-              >
-                {savingDelivery ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4" />
-                    Save Settings
-                  </>
-                )}
-              </Button>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center">
-                  <ShoppingBag className="w-4 h-4 text-amber-600" />
-                </div>
-                <h3 className="text-base font-semibold text-slate-900">Takeaway Accept Order Time</h3>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="takeawayAcceptOrderTimeMinutes">Time limit (minutes)</Label>
-                <Input
-                  id="takeawayAcceptOrderTimeMinutes"
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[1-9][0-9]*"
-                  value={takeawayAcceptOrderTimeMinutes}
-                  onChange={handleMinutesChange(setTakeawayAcceptOrderTimeMinutes)}
-                  disabled={loading || savingTakeaway}
-                  placeholder={savedTakeawayMinutes ? undefined : "e.g. 6"}
-                />
-                <p className="text-xs text-slate-500">
-                  {savedTakeawayMinutes
-                    ? `Currently set: ${savedTakeawayMinutes} min. Click the field, clear it, then enter a new value.`
-                    : "No time set yet. Enter a value between 1–60 minutes."}{" "}
-                  Allowed range: {MIN_MINUTES}–{MAX_MINUTES} (0 not allowed). Takeaway orders only.
-                </p>
-              </div>
-              <Button
-                onClick={handleSaveTakeaway}
-                disabled={!canSaveTakeaway || savingTakeaway || loading}
-                className="bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-2"
-              >
-                {savingTakeaway ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  <>
-                    <Save className="w-4 h-4" />
-                    Save Settings
-                  </>
-                )}
-              </Button>
-            </div>
+              );
+            })}
           </div>
         </div>
       </div>

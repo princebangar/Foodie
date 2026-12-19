@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 340" role="img" aria-label="Food delivery scooter">
+  <ellipse cx="212" cy="312" rx="180" ry="14" fill="#000" opacity=".18"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="96" cy="262" r="44" fill="#20242c"/><circle cx="96" cy="262" r="25" fill="#e8ebf0"/><circle cx="96" cy="262" r="8" fill="#20242c"/>
+    <circle cx="324" cy="262" r="44" fill="#20242c"/><circle cx="324" cy="262" r="25" fill="#e8ebf0"/><circle cx="324" cy="262" r="8" fill="#20242c"/>
+    <path d="M52 238c4-42 34-62 74-62h60l18 60h54l30-92" fill="none" stroke="#fff" stroke-width="30"/>
+    <path d="M52 238c4-42 34-62 74-62h60l18 60h54l30-92" fill="none" stroke="#FFC933" stroke-width="20"/>
+    <path d="M288 144l36 118" stroke="#c9ced8" stroke-width="12" fill="none"/>
+    <path d="M286 140h-34" stroke="#20242c" stroke-width="11"/><circle cx="300" cy="158" r="12" fill="#fff6d0" stroke="#20242c" stroke-width="4"/>
+    <rect x="112" y="160" width="84" height="17" rx="8" fill="#20242c"/>
+    <path d="M172 164l44 22-4 48" stroke="#27407a" stroke-width="25" fill="none"/><path d="M207 238h28" stroke="#20242c" stroke-width="17"/>
+    <path d="M160 160c-4-40 8-74 34-78 20 4 26 40 22 80z" fill="#fff"/>
+    <path d="M196 104l26 32 34 2" stroke="#f1f3f7" stroke-width="18" fill="none"/><circle cx="260" cy="138" r="9" fill="#e9b48b"/>
+    <circle cx="200" cy="58" r="23" fill="#e9b48b"/><path d="M173 58c0-40 56-40 56-4l-14 2h-42z" fill="#20242c"/>
+    <rect x="62" y="76" width="88" height="86" rx="12" fill="#fff"/><rect x="62" y="76" width="88" height="22" rx="10" fill="#FFC933"/>
+    <path d="M96 112v34M90 112v12a6 6 0 0 0 12 0v-12M122 112v34M122 112c9 4 9 16 0 19" stroke="#C62828" stroke-width="5" fill="none"/>
+  </g>
+  <path d="M8 150h34M0 180h30M14 210h20" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".75"/>
+</svg>

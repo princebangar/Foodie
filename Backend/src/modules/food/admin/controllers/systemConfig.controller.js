@@ -176,6 +176,12 @@ const RESTAURANT_SETTINGS = {
         min: 1,
         max: 60,
         description: 'Minutes a restaurant has to accept a new takeaway order before auto-rejection'
+    },
+    diningAcceptOrderTimeMinutes: {
+        key: 'restaurant_dining_accept_order_time_minutes',
+        min: 1,
+        max: 60,
+        description: 'Minutes a restaurant has to accept a new dine-in table reservation before auto-rejection'
     }
 };
 
@@ -206,6 +212,7 @@ export async function resolveRestaurantSettings() {
     const keys = [
         RESTAURANT_SETTINGS.deliveryAcceptOrderTimeMinutes.key,
         RESTAURANT_SETTINGS.takeawayAcceptOrderTimeMinutes.key,
+        RESTAURANT_SETTINGS.diningAcceptOrderTimeMinutes.key,
         LEGACY_ACCEPT_ORDER_TIME_KEY
     ];
     const docs = await FoodSystemConfig.find({ key: { $in: keys } }).lean();
@@ -227,7 +234,11 @@ export async function resolveRestaurantSettings() {
         takeawayAcceptOrderTimeMinutes = readStoredAcceptOrderMinutes(legacyMinutes);
     }
 
-    return { deliveryAcceptOrderTimeMinutes, takeawayAcceptOrderTimeMinutes };
+    const diningAcceptOrderTimeMinutes = readStoredAcceptOrderMinutes(
+        map.get(RESTAURANT_SETTINGS.diningAcceptOrderTimeMinutes.key)?.value ?? null
+    );
+
+    return { deliveryAcceptOrderTimeMinutes, takeawayAcceptOrderTimeMinutes, diningAcceptOrderTimeMinutes };
 }
 
 export async function getRestaurantSettings(req, res) {
@@ -263,9 +274,21 @@ export async function updateRestaurantSettings(req, res) {
         });
     }
 
+    if (body.diningAcceptOrderTimeMinutes !== undefined) {
+        const value = parseAcceptOrderTimeMinutes(
+            body.diningAcceptOrderTimeMinutes,
+            'diningAcceptOrderTimeMinutes'
+        );
+        updates.push({
+            key: RESTAURANT_SETTINGS.diningAcceptOrderTimeMinutes.key,
+            value,
+            description: RESTAURANT_SETTINGS.diningAcceptOrderTimeMinutes.description
+        });
+    }
+
     if (updates.length === 0) {
         throw new ValidationError(
-            'Provide deliveryAcceptOrderTimeMinutes and/or takeawayAcceptOrderTimeMinutes (1-60)'
+            'Provide deliveryAcceptOrderTimeMinutes, takeawayAcceptOrderTimeMinutes and/or diningAcceptOrderTimeMinutes (1-60)'
         );
     }
 

@@ -43,6 +43,9 @@ import { signOut } from 'firebase/auth';
 import {
   AlertTriangle,
   ArrowLeft,
+  BadgePercent,
+  Megaphone,
+  Package,
   Building2,
   Calendar,
   CheckCircle,
@@ -56,12 +59,14 @@ import {
   LogOut,
   MapPin,
   MessageSquare,
+  Moon,
   Receipt,
   Search,
   Settings,
   ShoppingBag,
   Star,
   Store,
+  Sun,
   Trash2,
   Truck,
   User,
@@ -73,7 +78,8 @@ import { toast } from '@/lib/toast';
 import { AppImage, Dialog, KeyboardAwareScrollView, Sheet, StatusBarSpacer, Text, TextInput } from '@/native/ui';
 import { StatusBar } from '@/native/ui/SectionStatusBar';
 import { useTabScrollTop, useTabShown } from '@/native/ui/tabShown';
-import { alpha, colors, restaurantTheme, shadow, sp } from '@/theme';
+import { alpha, colors, restaurantTheme, shadow, sp, useTheme } from '@/theme';
+import AppearanceDialog from '@/shared/components/AppearanceDialog';
 import useKeyboardOffset from '@/modules/Taxi/shared/hooks/useKeyboardOffset';
 import { clearModuleAuth, clearAuthData, getCurrentUser } from '@food/utils/auth';
 import { restaurantAPI, authAPI } from '@food/api';
@@ -196,6 +202,8 @@ export default function ExploreMore() {
   useTabScrollTop(scrollRef);
 
   const [profileOpen, setProfileOpen] = useState(false);
+  const { dark } = useTheme();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -604,11 +612,15 @@ export default function ExploreMore() {
     { id: 3, label: 'Dining Reservations', icon: Calendar, route: '/food/restaurant/reservations' },
     { id: 4, label: 'Menu categories', icon: Settings, route: '/food/restaurant/menu-categories' },
     { id: 6, label: 'Takeaway', icon: ShoppingBag },
+    { id: 7, label: 'Offers & coupons', icon: BadgePercent, route: '/food/restaurant/growth?tab=offers' },
+    { id: 8, label: 'Promote', icon: Megaphone, route: '/food/restaurant/growth?tab=promote' },
+    { id: 9, label: 'Packaging charges', icon: Package, route: '/food/restaurant/growth?tab=packaging' },
   ];
 
   const settingsItems = [
     { id: 3, label: 'Delivery settings', icon: Truck, route: '/food/restaurant/delivery-settings' },
     { id: 4, label: 'Zone Setup', icon: MapPin, route: '/food/restaurant/zone-setup' },
+    { id: 20, label: 'Appearance', icon: dark ? Moon : Sun, onPress: () => setAppearanceOpen(true) },
   ];
 
   const ordersItems = [
@@ -620,11 +632,16 @@ export default function ExploreMore() {
   const helpItems = [
     { id: 1, label: 'Support', icon: LifeBuoy, route: '/food/restaurant/help-centre/support' },
     { id: 2, label: 'Share your feedback', icon: Edit, route: '/food/restaurant/Share-Feedback' },
+    { id: 3, label: 'FAQs', icon: MessageSquare, route: '/food/restaurant/help-content' },
+    { id: 4, label: 'Cancellation & Refund policy', icon: FileText, route: '/food/restaurant/cancellation-policy' },
+    { id: 5, label: 'Terms of Service', icon: FileText, route: '/food/restaurant/terms' },
+    { id: 6, label: 'Privacy Policy', icon: Info, route: '/food/restaurant/privacy' },
   ];
 
   const accountingItems = [
     { id: 1, label: 'Payout', icon: IndianRupee, route: '/food/restaurant/hub-finance' },
     { id: 2, label: 'Invoices', icon: Receipt, route: '/food/restaurant/hub-finance?tab=invoices' },
+    { id: 4, label: 'Deductions', icon: AlertTriangle, route: '/food/restaurant/growth?tab=charges' },
     { id: 3, label: 'Bank details', icon: Building2, route: '/food/restaurant/update-bank-details' },
   ];
 
@@ -680,6 +697,8 @@ export default function ExploreMore() {
                     // Takeaway toggle
                     setTempTakeawayEnabled(restaurantData?.isTakeawayEnabled || false);
                     setTakeawayModalOpen(true);
+                  } else if (item.onPress) {
+                    item.onPress();
                   } else if (item.route) {
                     navigate(item.route, { state: { from: location.pathname } });
                   }
@@ -972,6 +991,8 @@ export default function ExploreMore() {
       </TopSheet>
 
       {/* Profile Popup */}
+      <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} accent={BRAND} />
+
       <Dialog open={profileOpen} onClose={() => setProfileOpen(false)} animateOut={!leaving} backdropOpacity={0.5} style={styles.profilePopup}>
         <View style={styles.profileHead}>
           <Text style={styles.sheetTitle}>My profile</Text>

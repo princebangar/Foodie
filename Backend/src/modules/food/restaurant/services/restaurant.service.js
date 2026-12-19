@@ -245,6 +245,9 @@ const toRestaurantProfile = (doc) => {
         takeawaySettings: {
             isEnabled: doc.takeawaySettings?.isEnabled === true
         },
+        frontPhoto: doc.frontPhoto ? { url: doc.frontPhoto } : null,
+        onboardingPhotos: (doc.onboardingPhotos || []).map((url) => ({ url })),
+        dineInRequested: doc.dineInRequested === true,
         isAcceptingOrders: doc.isAcceptingOrders !== false,
         status: doc.status || null,
         rejectionReason: doc.rejectionReason || null,
@@ -358,6 +361,8 @@ export const registerRestaurant = async (payload, files) => {
         accountHolderName,
         accountType,
         isTakeawayEnabled,
+        isDineInEnabled,
+        ownerAadhaarNumber,
         fcmToken,
         platform
     } = payload;
@@ -389,6 +394,24 @@ export const registerRestaurant = async (payload, files) => {
     }
     if (files?.fssaiImage?.[0]) {
         images.fssaiImage = await uploadImageBuffer(files.fssaiImage[0].buffer, 'food/restaurants/fssai');
+    }
+
+    if (files?.frontPhoto?.[0]) {
+        images.frontPhoto = await uploadImageBuffer(files.frontPhoto[0].buffer, 'food/restaurants/front');
+    }
+    if (files?.otherPhotos?.length) {
+        images.onboardingPhotos = await Promise.all(
+            files.otherPhotos.map((file) => uploadImageBuffer(file.buffer, 'food/restaurants/photos'))
+        );
+    }
+    // The outside photo and the other photos are what customers see on the restaurant page
+    const coverImages = [images.frontPhoto, ...(images.onboardingPhotos || [])].filter(Boolean);
+    if (coverImages.length) images.coverImages = coverImages;
+    if (files?.ownerAadhaarImage?.[0]) {
+        images.ownerAadhaarImage = await uploadImageBuffer(files.ownerAadhaarImage[0].buffer, 'food/restaurants/aadhaar');
+    }
+    if (files?.bankProofImage?.[0]) {
+        images.bankProofImage = await uploadImageBuffer(files.bankProofImage[0].buffer, 'food/restaurants/bank');
     }
 
     let menuImages = [];
@@ -467,6 +490,8 @@ export const registerRestaurant = async (payload, files) => {
             accountHolderName,
             accountType,
             menuImages,
+            ownerAadhaarNumber: ownerAadhaarNumber || undefined,
+            dineInRequested: isDineInEnabled === 'true' || isDineInEnabled === true,
             takeawaySettings: {
                 isEnabled: isTakeawayEnabled === 'true' || isTakeawayEnabled === true
             },
@@ -576,6 +601,9 @@ export const getCurrentRestaurantProfile = async (restaurantId) => {
                 'estimatedDeliveryTimeMinutes',
                 'diningSettings',
                 'takeawaySettings',
+                'frontPhoto',
+                'onboardingPhotos',
+                'dineInRequested',
                 'isAcceptingOrders',
                 'panNumber',
                 'nameOnPan',
@@ -831,6 +859,9 @@ export const updateCurrentRestaurantTakeawaySettings = async (restaurantId, body
                 'estimatedDeliveryTimeMinutes',
                 'diningSettings',
                 'takeawaySettings',
+                'frontPhoto',
+                'onboardingPhotos',
+                'dineInRequested',
                 'isAcceptingOrders',
                 'status',
                 'createdAt',
@@ -1133,6 +1164,19 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
     if (body.panNumber !== undefined) {
         update.panNumber = String(body.panNumber || '').trim().toUpperCase();
     }
+    // Owner Aadhaar, bank proof and outside / other photos (re-submitting the onboarding form)
+    if (body.ownerAadhaarNumber) {
+        const aadhaar = String(body.ownerAadhaarNumber).trim();
+        if (!/^[0-9]{12}$/.test(aadhaar)) throw new ValidationError('Aadhaar number must be 12 digits');
+        update.ownerAadhaarNumber = aadhaar;
+    }
+    for (const field of ['ownerAadhaarImage', 'bankProofImage', 'frontPhoto']) {
+        if (body[field]) update[field] = toUrl(body[field]) || '';
+    }
+    if (Array.isArray(body.onboardingPhotos)) {
+        update.onboardingPhotos = body.onboardingPhotos.map((x) => toUrl(x)).filter(Boolean).slice(0, 10);
+    }
+    if (typeof body.isDineInEnabled === 'boolean') update.dineInRequested = body.isDineInEnabled;
     if (body.nameOnPan !== undefined) {
         update.nameOnPan = String(body.nameOnPan || '').trim();
     }
@@ -1480,6 +1524,24 @@ export const listApprovedRestaurants = async (query = {}) => {
     if (maxPrice !== null) {
         filter.featuredPrice = { $lte: Math.max(0, maxPrice) };
     }
+    const minPrice = toFiniteNumber(query.minPrice);
+    if (minPrice !== null) {
+        filter.featuredPrice = { ...(filter.featuredPrice || {}), $gte: Math.max(0, minPrice) };
+    }
+    if (query.pureVeg === 'true') {
+        filter.pureVegRestaurant = true;
+    }
+    if (query.noPackaging === 'true') {
+        filter.$and = [...(filter.$and || []), { $or: [{ packagingCharge: { $exists: false } }, { packagingCharge: null }, { packagingCharge: { $lte: 0 } }] }];
+    }
+    // "New to you" / "Previously ordered": the app sends the restaurants of the customer's own past orders
+    const idList = (v) => String(v || '').split(',').map((x) => x.trim()).filter((x) => mongoose.Types.ObjectId.isValid(x)).slice(0, 300).map((x) => new mongoose.Types.ObjectId(x));
+    if (query.onlyIds !== undefined) {
+        filter.$and = [...(filter.$and || []), { _id: { $in: idList(query.onlyIds) } }];
+    }
+    if (query.excludeIds) {
+        filter.$and = [...(filter.$and || []), { _id: { $nin: idList(query.excludeIds) } }];
+    }
     if (query.topRated === 'true') {
         filter.rating = { ...(filter.rating || {}), $gte: 4.5 };
     }
@@ -1540,6 +1602,7 @@ export const listApprovedRestaurants = async (query = {}) => {
     // The curated restaurants are surfaced first in their saved order; users never
     // see any ranking label. When nothing is curated, behaviour is unchanged.
     let topObjectIds = [];
+    let promotedIds = [];
     if (
         sortBy === null &&
         zoneIdRaw &&
@@ -1552,7 +1615,10 @@ export const listApprovedRestaurants = async (query = {}) => {
             type: topType,
         }).select('restaurants').lean();
         const ids = Array.isArray(topDoc?.restaurants) ? topDoc.restaurants : [];
-        topObjectIds = ids.map((id) => new mongoose.Types.ObjectId(String(id)));
+        // Restaurants with a running paid promotion come first, then admin's curated list
+        const { activePromotedRestaurantIds } = await import('../../growth/growth.service.js');
+        promotedIds = await activePromotedRestaurantIds().catch(() => []);
+        topObjectIds = [...new Set([...promotedIds, ...ids.map(String)])].map((id) => new mongoose.Types.ObjectId(id));
     }
 
     const projection = {
@@ -1582,6 +1648,7 @@ export const listApprovedRestaurants = async (query = {}) => {
         closingTime: 1,
         openDays: 1,
         takeawaySettings: 1,
+        packagingCharge: 1,
         // Full week array (not a single day). `$outletTimingsData.timings` is [[...days]]; take first doc's week.
         outletTimings: {
             $ifNull: [{ $arrayElemAt: ['$outletTimingsData.timings', 0] }, []]
@@ -1672,7 +1739,8 @@ export const listApprovedRestaurants = async (query = {}) => {
     });
 
     const aggregationResult = await FoodRestaurant.aggregate(pipeline);
-    const pageDocs = aggregationResult[0]?.data || [];
+    const promotedSet = new Set(promotedIds);
+    const pageDocs = (aggregationResult[0]?.data || []).map((d) => (promotedSet.has(String(d._id)) ? { ...d, isPromoted: true } : d));
     const total = aggregationResult[0]?.metadata[0]?.total || 0;
 
     // Attach recommended dishes
@@ -1883,6 +1951,12 @@ export const listPublicOffers = async () => {
             couponType: o.couponType || 'all'
         };
     });
+
+    // Offers of promoted restaurants first (stable sort keeps the newest-first order otherwise)
+    const { activePromotedRestaurantIds } = await import('../../growth/growth.service.js');
+    const promoted = new Set(await activePromotedRestaurantIds().catch(() => []));
+    allOffers.forEach((o) => { if (promoted.has(String(o.restaurantId))) o.isPromoted = true; });
+    allOffers.sort((a, b) => Number(!!b.isPromoted) - Number(!!a.isPromoted));
 
     return { allOffers, groupedByOffer: {} };
 };

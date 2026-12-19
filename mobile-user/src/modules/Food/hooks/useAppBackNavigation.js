@@ -39,7 +39,7 @@ const resolveBackPath = ({ pathname, search, state, orderType }) => {
   }
 
   if (
-    /^\/user\/profile\/(edit|favorites|support|coupons|about|report-safety-emergency|accessibility|logout|refer-earn|payments)$/.test(
+    /^\/user\/profile\/(edit|favorites|support|coupons|about|report-safety-emergency|accessibility|logout|refer-earn|gift-cards|feedback|payments)$/.test(
       normalizedPath,
     )
   ) {

@@ -26,6 +26,10 @@ const deliveryRegisterSchema = z.object({
         .regex(drivingLicenseRegex, 'Invalid driving license format')
         .optional()
         .or(z.literal('')),
+    alternatePhone: z.string().regex(/^[0-9]{10}$/, 'Alternate number must be 10 digits').optional().or(z.literal('')),
+    insuranceCompany: z.string().trim().max(100).optional(),
+    insurancePolicyNumber: z.string().trim().max(60).optional(),
+    insuranceExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid insurance expiry date').optional().or(z.literal('')),
     ref: z.string().trim().max(64).optional().or(z.literal('')),
     panNumber: z
         .string()

@@ -1,4 +1,6 @@
 import express from 'express';
+import { getPublicAppConfigController } from '../modules/food/admin/controllers/appConfig.controller.js';
+import { contactMessageLimiter, createContactMessage } from '../modules/food/admin/controllers/contactMessage.controller.js';
 import authRoutes from '../core/auth/auth.routes.js';
 import deliveryRoutes from '../modules/food/delivery/routes/delivery.routes.js';
 import restaurantRoutes from '../modules/food/restaurant/routes/restaurant.routes.js';
@@ -32,6 +34,8 @@ router.get('/v1/health', (req, res) => {
 // Public settings first so clients can detect / exit maintenance without auth
 router.get('/v1/food/public/customization-settings', systemConfigController.getCustomizationSettings);
 router.get('/v1/food/public/restaurant-settings', systemConfigController.getRestaurantSettings);
+router.get('/v1/food/public/app-config/:key', getPublicAppConfigController);
+router.post('/v1/food/public/contact-messages', contactMessageLimiter, createContactMessage);
 router.get('/v1/food/admin/business-settings/public', businessSettingsController.getBusinessSettings);
 
 // Block user / restaurant / delivery APIs when maintenance is on (admin stays open)

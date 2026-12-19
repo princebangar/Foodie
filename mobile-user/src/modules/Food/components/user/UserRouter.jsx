@@ -155,6 +155,8 @@ export const USER_ROUTES = [
   { path: 'profile/accessibility', guard: 'user' },
   { path: 'profile/logout', guard: 'user' },
   { path: 'profile/refer-earn', guard: 'user' },
+  { path: 'profile/gift-cards', guard: 'user' },
+  { path: 'profile/feedback', guard: 'user' },
   { path: 'diamond', guard: 'user' },
   { path: 'diamond/terms', guard: 'user' },
   { path: 'diamond/support', guard: 'user' },

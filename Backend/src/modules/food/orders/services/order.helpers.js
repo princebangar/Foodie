@@ -1,3 +1,5 @@
+import { peekAppConfig } from '../../admin/services/appConfig.service.js';
+import { pickupCodeFor } from '../../growth/growth.service.js';
 import mongoose from 'mongoose';
 import { logger } from '../../../../utils/logger.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
@@ -199,8 +201,14 @@ export function toRestaurantFacingOrder(orderDoc) {
     Math.round((restaurantSubtotal + packagingFee) * 100) / 100,
   );
 
+  const showPickupCode =
+    (order.orderType || "delivery") === "delivery" &&
+    peekAppConfig("partner_rules").otp?.riderPickupOtp === true &&
+    ["confirmed", "preparing", "ready_for_pickup", "reached_pickup"].includes(order.orderStatus);
+
   return {
     ...order,
+    ...(showPickupCode && order._id ? { pickupOtp: pickupCodeFor(order._id) } : {}),
     items,
     pricing: {
       ...pricing,

@@ -239,7 +239,7 @@ export default function LandingPageManagement() {
     const files = Array.from(e.target?.files || e.files || [])
     if (files.length === 0) return
     if (files.length > 5) {
-      setError('You can upload a maximum of 5 images at once')
+      setError('You can upload a maximum of 5 images / short videos at once')
       return
     }
     uploadBanners(files)
@@ -858,7 +858,7 @@ export default function LandingPageManagement() {
     const files = Array.from(e.target?.files || e.files || [])
     if (files.length === 0) return
     if (files.length > 5) {
-      setError('You can upload a maximum of 5 images at once')
+      setError('You can upload a maximum of 5 images / short videos at once')
       return
     }
     uploadUnder250Banners(files)
@@ -987,7 +987,7 @@ export default function LandingPageManagement() {
     const files = Array.from(e.target?.files || e.files || [])
     if (files.length === 0) return
     if (files.length > 5) {
-      setError('You can upload a maximum of 5 images at once')
+      setError('You can upload a maximum of 5 images / short videos at once')
       return
     }
     uploadDiningBanners(files)
@@ -1449,7 +1449,7 @@ export default function LandingPageManagement() {
                 <input
                   ref={bannersFileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/*,video/mp4,video/webm,video/quicktime"
                   multiple
                   onChange={handleBannerFileSelect}
                   className="hidden"
@@ -1485,7 +1485,7 @@ export default function LandingPageManagement() {
                       </button>
                       <span className="text-slate-600"> or drag and drop</span>
                     </div>
-                    <p className="text-xs text-slate-500">PNG, JPG, WEBP up to 5MB each (Max 5 images at once)</p>
+                    <p className="text-xs text-slate-500">PNG, JPG, WEBP images or short MP4 videos (Max 5 at once)</p>
                   </div>
                 )}
               </div>
@@ -1515,7 +1515,11 @@ export default function LandingPageManagement() {
                   {banners.map((banner, index) => (
                     <div key={banner._id} className="border border-slate-200 rounded-lg overflow-hidden hover:shadow-md transition-shadow">
                       <div className="relative aspect-video bg-slate-100">
-                        <img src={banner.imageUrl} alt={`Hero Banner ${index + 1}`} className="w-full h-full object-cover" />
+                        {banner.mediaType === 'video' ? (
+                          <video src={banner.imageUrl} className="w-full h-full object-cover" muted loop autoPlay playsInline />
+                        ) : (
+                          <img src={banner.imageUrl} alt={`Hero Banner ${index + 1}`} className="w-full h-full object-cover" />
+                        )}
                         <div className="absolute top-2 right-2">
                           <span className={`px-2 py-1 rounded text-xs font-medium ${banner.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
                             {banner.isActive ? 'Active' : 'Inactive'}

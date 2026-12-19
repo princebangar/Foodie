@@ -11,9 +11,34 @@ import { toast } from "sonner"
  * iPhone / iPad visitors (Safari or Chrome) go to `ios`, everyone else to `android`.
  */
 export const APP_LINKS = {
-  user: { android: "", ios: "" },
+  user: { android: "https://play.google.com/store/apps/details?id=com.user.foodie", ios: "" },
   restaurant: { android: "", ios: "" },
   delivery: { android: "", ios: "" },
+}
+
+/** Admin > Website Landing Page > Store links overrides the defaults above. */
+export function setStoreLinks(links) {
+  if (!links || typeof links !== "object") return
+  for (const app of ["user", "restaurant", "delivery"]) {
+    if (links[app]) APP_LINKS[app] = { android: links[app].android || "", ios: links[app].ios || "" }
+  }
+}
+
+/** Opens a CMS link: '#id' scrolls, 'app:x' opens the store, '/path' or 'https://' navigates. */
+export function openCmsLink(href, scrollToId) {
+  const h = String(href || "").trim()
+  if (!h) return
+  if (h.startsWith("app:")) return openAppStore(h.slice(4))
+  if (h.startsWith("#")) {
+    if (scrollToId) return scrollToId(h.slice(1))
+    window.location.hash = h
+    return
+  }
+  if (/^(https?:|mailto:|tel:)/i.test(h)) {
+    window.open(h, "_blank", "noopener,noreferrer")
+    return
+  }
+  window.location.href = h
 }
 
 const APP_NAMES = {

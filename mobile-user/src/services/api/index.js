@@ -2489,6 +2489,14 @@ export const deliveryAPI = {
 };
 
 export const userAPI = {
+  // Gift cards & rewards, feedback, push settings (Bearer USER)
+  getGiftCards: () => apiClient.get("/food/user/gift-cards", { contextModule: "user" }),
+  buyGiftCard: (body) => apiClient.post("/food/user/gift-cards/buy", body, { contextModule: "user" }),
+  claimGiftCard: (code) => apiClient.post("/food/user/gift-cards/claim", { code }, { contextModule: "user" }),
+  transferRewards: (body) => apiClient.post("/food/user/rewards/transfer", body, { contextModule: "user" }),
+  sendFeedback: (body) => apiClient.post("/food/user/feedback", body, { contextModule: "user" }),
+  getNotificationSettings: () => apiClient.get("/food/user/notification-settings", { contextModule: "user" }),
+  updateNotificationSettings: (body) => apiClient.patch("/food/user/notification-settings", body, { contextModule: "user" }),
   getCustomizationSettings: () =>
     apiClient.get("/food/public/customization-settings"),
   /** Get current user profile (Bearer USER). */

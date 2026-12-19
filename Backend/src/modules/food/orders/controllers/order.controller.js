@@ -223,7 +223,7 @@ export async function updateOrderStatusRestaurantController(req, res, next) {
             dto.orderStatus,
             dto.note,
             dto.preparationTime,
-            { onlyIfPending: dto.onlyIfPending === true }
+            { onlyIfPending: dto.onlyIfPending === true, chargeLateCancel: true }
         );
         return sendResponse(res, 200, 'Order status updated', { order });
     } catch (err) {
@@ -290,8 +290,8 @@ export async function confirmPickupDeliveryController(req, res, next) {
     try {
         const deliveryPartnerId = req.user?.userId;
         const orderId = req.params.orderId;
-        const { billImageUrl } = req.body;
-        const order = await orderService.confirmPickupDelivery(orderId, deliveryPartnerId, billImageUrl);
+        const { billImageUrl, pickupOtp } = req.body;
+        const order = await orderService.confirmPickupDelivery(orderId, deliveryPartnerId, billImageUrl, pickupOtp);
         return sendResponse(res, 200, 'Pickup confirmed', { order });
     } catch (err) {
         next(err);

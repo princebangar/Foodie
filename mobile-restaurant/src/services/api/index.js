@@ -1061,6 +1061,15 @@ export const optimisticallyUpdateRestaurantOrderStatus = (orderId, targetStatus)
 
 /** Restaurant API - OTP login via new backend; no email/password. */
 export const restaurantAPI = {
+  // Own offers, paid promotion, packaging charge (Bearer RESTAURANT)
+  getMyOffers: () => apiClient.get("/food/restaurant/growth/offers", { contextModule: "restaurant" }),
+  createMyOffer: (body) => apiClient.post("/food/restaurant/growth/offers", body, { contextModule: "restaurant" }),
+  updateMyOffer: (id, action) => apiClient.patch(`/food/restaurant/growth/offers/${id}`, { action }, { contextModule: "restaurant" }),
+  getPromotions: () => apiClient.get("/food/restaurant/growth/promotions", { contextModule: "restaurant" }),
+  buyPromotion: (planId) => apiClient.post("/food/restaurant/growth/promotions", { planId }, { contextModule: "restaurant" }),
+  getPackaging: () => apiClient.get("/food/restaurant/growth/packaging", { contextModule: "restaurant" }),
+  savePackaging: (amount) => apiClient.patch("/food/restaurant/growth/packaging", { amount }, { contextModule: "restaurant" }),
+  getCharges: () => apiClient.get("/food/restaurant/growth/charges", { contextModule: "restaurant" }),
   sendOTP: (phone, _purpose = "login", _email = null, partnerType = "restaurant", confirmNewRole = false) => {
     if (!phone) return Promise.reject(new Error("Phone is required"));
     return authService.requestRestaurantOtp(phone, partnerType, confirmNewRole);

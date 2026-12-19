@@ -1,3 +1,5 @@
+import { getAppConfig } from '../../admin/services/appConfig.service.js';
+import { chargeRiderCancel, pickupCodeFor } from '../../growth/growth.service.js';
 import mongoose from 'mongoose';
 import { FoodOrder } from '../models/order.model.js';
 import { FoodUser } from '../../../../core/users/user.model.js';
@@ -1220,6 +1222,7 @@ export async function rejectOrderDelivery(orderId, deliveryPartnerId) {
       item.action === 'offered',
   );
   if (offer) offer.action = 'rejected';
+  const hadAccepted = order.dispatch.status === 'accepted';
 
   order.dispatch.status = 'unassigned';
   order.dispatch.deliveryPartnerId = undefined;
@@ -1233,6 +1236,7 @@ export async function rejectOrderDelivery(orderId, deliveryPartnerId) {
     note: 'Rejected',
   });
   await order.save();
+  if (hadAccepted) await chargeRiderCancel(order._id, deliveryPartnerId);
 
   enqueueOrderEvent('delivery_rejected', {
     orderMongoId: order._id?.toString?.(),
@@ -1330,7 +1334,7 @@ export async function confirmReachedPickupDelivery(orderId, deliveryPartnerId) {
   return order.toObject();
 }
 
-export async function confirmPickupDelivery(orderId, deliveryPartnerId, billImageUrl) {
+export async function confirmPickupDelivery(orderId, deliveryPartnerId, billImageUrl, pickupOtp) {
   const identity = buildOrderIdentityFilter(orderId);
   const order = await FoodOrder.findOne(identity).select('+deliveryOtp');
   if (!order) throw new NotFoundError('Order not found');
@@ -1344,6 +1348,14 @@ export async function confirmPickupDelivery(orderId, deliveryPartnerId, billImag
   const nextStatus = 'picked_up';
   if (!isStatusAdvance(from, nextStatus)) {
       throw new ValidationError(`Order is already at status '${from}'. Cannot re-mark as '${nextStatus}'.`);
+  }
+  const otpRules = (await getAppConfig('partner_rules')).otp || {};
+  if (otpRules.riderPickupOtp === true && normalizeOtpValue(pickupOtp) !== pickupCodeFor(order._id)) {
+    throw new ValidationError(
+      pickupOtp
+        ? 'Wrong pickup code. Ask the restaurant for the code shown on this order.'
+        : 'Enter the pickup code shown on this order in the restaurant app.',
+    );
   }
   order.orderStatus = nextStatus;
   order.deliveryState = {
@@ -1409,6 +1421,14 @@ export async function confirmReachedDropDelivery(orderId, deliveryPartnerId) {
     '';
 
   const existingOtp = String(order.deliveryOtp || '').trim();
+  // Admin > Partner Onboarding & Rules: the customer's handover OTP can be switched off
+  const dropOtpOn = (await getAppConfig('partner_rules')).otp?.customerDeliveryOtp !== false;
+  if (!dropOtpOn) {
+    order.deliveryVerification = {
+      ...(order.deliveryVerification?.toObject?.() || order.deliveryVerification || {}),
+      dropOtp: { required: false, verified: false },
+    };
+  }
 
   // Idempotency: if already reached drop and OTP exists, avoid duplicate push notifications.
   if (alreadyAtDrop && existingOtp) {
@@ -1423,7 +1443,8 @@ export async function confirmReachedDropDelivery(orderId, deliveryPartnerId) {
       await order.save();
     }
     // Rider explicitly requested OTP again at drop, re-emit same OTP without regenerating.
-    emitDeliveryDropOtpToUser(order, existingOtp);
+    if (dropOtpOn) emitDeliveryDropOtpToUser(order, existingOtp);
+    else await order.save();
     return sanitizeOrderForExternal(order);
   }
 
@@ -1459,7 +1480,7 @@ export async function confirmReachedDropDelivery(orderId, deliveryPartnerId) {
 
   await order.save();
 
-  emitDeliveryDropOtpToUser(order, String(order.deliveryOtp || '').trim());
+  if (dropOtpOn) emitDeliveryDropOtpToUser(order, String(order.deliveryOtp || '').trim());
   emitOrderUpdate(order, deliveryPartnerId);
   enqueueOrderEvent('reached_drop', {
     orderMongoId: order._id?.toString?.(),
@@ -1682,6 +1703,9 @@ export async function completeDelivery(orderId, deliveryPartnerId, body = {}) {
       : (finalPayMethod === 'razorpay_qr' ? 'cod_collect_qr_settled' : 'payment_snapshot_sync');
 
   try {
+    if (order.tipCredited) {
+      await FoodTransaction.updateOne({ orderId: order._id }, { $set: { 'amounts.riderShare': order.riderEarning } });
+    }
     await foodTransactionService.updateTransactionStatus(order._id, ledgerKind, {
       status: 'captured', // This marks payment as 'paid'
       paymentMethod: finalPayMethod,

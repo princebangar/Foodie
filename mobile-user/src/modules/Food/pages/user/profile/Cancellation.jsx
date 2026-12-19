@@ -19,6 +19,7 @@ import api from "@food/api"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
 import { API_ENDPOINTS } from "@food/api/config"
 import { Spin } from "@/shared/components/Loader"
+import PolicySections, { hasPolicyBody } from "@/shared/components/PolicySections"
 
 const SYSTEM_FONTS = Object.keys(fontAssets)
 
@@ -49,6 +50,7 @@ export function FoodPolicyPage({ endpoint, defaultTitle, icon: EmptyIcon, useRet
   const t = useTheme()
   const insets = useSafeAreaInsets()
   const { width } = useWindowDimensions()
+  const scrollRef = useRef(null)
   const [loading, setLoading] = useState(true)
   const [pageData, setPageData] = useState({
     title: defaultTitle,
@@ -127,10 +129,18 @@ export function FoodPolicyPage({ endpoint, defaultTitle, icon: EmptyIcon, useRet
 
   return (
     <AnimatedPage style={s.page}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + headerHeight, paddingBottom: insets.bottom + sp(10) }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingTop: insets.top + headerHeight, paddingBottom: insets.bottom + sp(10) }}>
         <View style={s.content}>
           <FadeUp style={s.card}>
-            {pageData.content ? (
+            {hasPolicyBody(pageData) ? (
+              <PolicySections
+                content={pageData.content}
+                intro={pageData.intro}
+                lastUpdated={pageData.lastUpdated}
+                extra={pageData.extra}
+                scrollRef={scrollRef}
+              />
+            ) : pageData.content ? (
               <RenderHTML
                 contentWidth={Math.max(0, width - 32 - 48)}
                 source={{ html: dropEmptyParagraphs(pageData.content) }}
@@ -148,8 +158,7 @@ export function FoodPolicyPage({ endpoint, defaultTitle, icon: EmptyIcon, useRet
           </FadeUp>
 
           <Text style={s.footer}>
-            Last updated: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
-            {"\n"}© {new Date().getFullYear()} Foodie. All Rights Reserved.
+            © {new Date().getFullYear()} Foodie. All Rights Reserved.
           </Text>
         </View>
       </ScrollView>

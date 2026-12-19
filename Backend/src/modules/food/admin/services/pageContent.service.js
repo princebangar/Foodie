@@ -25,7 +25,9 @@ const normalizeLegalForResponse = (legal) => {
     const email = legal.email ?? '';
     const mobile = legal.mobile ?? '';
     const faq = decodeHtmlEntities(legal.faq ?? '');
-    return { ...legal, title, content, email, mobile, faq };
+    const intro = decodeHtmlEntities(legal.intro ?? '');
+    const lastUpdated = legal.lastUpdated ?? '';
+    return { ...legal, title, content, email, mobile, faq, intro, lastUpdated, extra: legal.extra ?? null };
 };
 
 const normalizeAboutForResponse = (about) => {
@@ -55,6 +57,7 @@ export const upsertLegalPage = async (key, payload, updatedBy) => {
         'terms', 'terms_user', 'terms_restaurant', 'terms_delivery',
         'privacy', 'privacy_user', 'privacy_restaurant', 'privacy_delivery',
         'refund', 'shipping', 'cancellation',
+            'refund_restaurant', 'refund_delivery', 'shipping_restaurant', 'shipping_delivery', 'cancellation_restaurant', 'cancellation_delivery',
         'support_user', 'support_restaurant', 'support_delivery'
     ];
     if (!allowedKeys.includes(k)) {
@@ -65,13 +68,17 @@ export const upsertLegalPage = async (key, payload, updatedBy) => {
     const email = String(payload?.email || '').trim();
     const mobile = String(payload?.mobile || '').trim();
     const faq = decodeHtmlEntities(String(payload?.faq || '')).trim();
+    const intro = decodeHtmlEntities(String(payload?.intro || '')).trim();
+    const lastUpdated = String(payload?.lastUpdated || '').trim()
+        || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const extra = payload?.extra && typeof payload.extra === 'object' ? payload.extra : undefined;
 
     const doc = await FoodPageContent.findOneAndUpdate(
         { key: k },
         {
             $set: {
                 key: k,
-                legal: { title, content, email, mobile, faq },
+                legal: { title, content, email, mobile, faq, intro, lastUpdated, extra },
                 about: undefined,
                 updatedBy: updatedBy || null,
                 updatedByRole: 'ADMIN'

@@ -12,7 +12,8 @@ import {
   ChevronDown, ChevronUp, Package,
   Navigation, CheckCircle2, Camera, Image as ImageIcon,
 } from 'lucide-react-native';
-import { AppImage, Text, useBottomNavSpace } from '@/native/ui';
+import { AppImage, Text, TextInput, useBottomNavSpace } from '@/native/ui';
+import { useAppConfig } from '@/lib/appConfig';
 import { alpha, colors, deliveryTheme, fonts } from '@/theme';
 import { toast } from '@/lib/toast';
 import { ActionSlider } from '@/modules/DeliveryV2/components/ui/ActionSlider';
@@ -43,6 +44,9 @@ export const PickupActionModal = ({
   const [isUploadingBill, setIsUploadingBill] = useState(false);
   const [billImageUploaded, setBillImageUploaded] = useState(false);
   const [billImageUrl, setBillImageUrl] = useState(null);
+  // Admin > Partner Onboarding & Rules > OTP: the restaurant shows a 4-digit code, the rider types it in here
+  const needsCode = useAppConfig('partner_rules')?.otp?.riderPickupOtp === true;
+  const [pickupCode, setPickupCode] = useState('');
   // The sheet's white reaches the bottom of the screen behind the floating bottom bar (it ended above the bar, with the
   // map showing around it), but its scrolling part ends above the bar: a long item list scrolls inside the panel and
   // never slides behind the bar.
@@ -336,14 +340,30 @@ export const PickupActionModal = ({
                   ) : null}
                 </View>
 
+                {needsCode ? (
+                  <View style={styles.codeBox}>
+                    <Text style={styles.codeLabel}>Pickup code from the restaurant</Text>
+                    <TextInput
+                      value={pickupCode}
+                      onChangeText={(v) => setPickupCode(v.replace(/\D/g, '').slice(0, 4))}
+                      keyboardType="number-pad"
+                      maxLength={4}
+                      placeholder="0000"
+                      placeholderTextColor={colors.gray[300]}
+                      accessibilityLabel="Pickup code"
+                      style={styles.codeInput}
+                    />
+                  </View>
+                ) : null}
+
                 <View>
-                  <Text style={styles.sliderHint}>Swipe to pick up</Text>
+                  <Text style={styles.sliderHint}>{needsCode && pickupCode.length < 4 ? 'Enter the pickup code first' : 'Swipe to pick up'}</Text>
                   <ActionSlider
                     key="action-pickup"
                     label="Slide to Pick Up"
                     successLabel="Picked Up!"
-                    disabled={false}
-                    onConfirm={() => onPickedUp(billImageUrl)}
+                    disabled={needsCode && pickupCode.length < 4}
+                    onConfirm={() => onPickedUp(billImageUrl, pickupCode)}
                     color="bg-orange-500"
                   />
                 </View>
@@ -404,6 +424,9 @@ const roundedShadow = {
 };
 
 const styles = StyleSheet.create({
+  codeBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: colors.gray[50], borderRadius: 16, padding: 12 },
+  codeLabel: { flex: 1, fontSize: 13, fontWeight: '700', color: colors.gray[700] },
+  codeInput: { width: 110, height: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.gray[300], backgroundColor: colors.white, textAlign: 'center', fontSize: 22, fontWeight: '800', letterSpacing: 6, color: colors.gray[900], paddingVertical: 0 },
   layer: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', alignItems: 'center' },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: alpha(colors.black, 0.4) },
   sheet: {

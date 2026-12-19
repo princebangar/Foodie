@@ -1,5 +1,5 @@
 import { FoodHeroBanner } from '../models/heroBanner.model.js';
-import { storeImageBuffer, deleteStoredAsset } from '../../../../services/storage.service.js';
+import { storeImageBuffer, storeFileBuffer, deleteStoredAsset } from '../../../../services/storage.service.js';
 
 export const listHeroBanners = async (zoneId = null) => {
     let query = zoneId ? { zoneId } : { zoneId: null };
@@ -40,11 +40,15 @@ export const createHeroBannersFromFiles = async (files, meta = {}) => {
 
     for (const file of files) {
         try {
-            const uploadResult = await storeImageBuffer(file.buffer, 'food/hero-banners');
+            const isVideo = String(file.mimetype || '').startsWith('video/');
+            const uploadResult = isVideo
+                ? await storeFileBuffer(file.buffer, 'food/hero-banners', file.originalname)
+                : await storeImageBuffer(file.buffer, 'food/hero-banners');
 
             const banner = await FoodHeroBanner.create({
                 imageUrl: uploadResult.secure_url,
                 publicId: uploadResult.public_id,
+                mediaType: isVideo ? 'video' : 'image',
                 title: meta.title,
                 ctaText: meta.ctaText,
                 ctaLink: meta.ctaLink,

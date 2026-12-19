@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, memo } from 'react';
+import { useAppConfig } from '@/lib/appConfig';
+import RateAppForm from '@food/components/user/RateAppForm';
 import { ActivityIndicator, Animated, Easing, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle as SvgCircle, Defs, LinearGradient as SvgLinearGradient, Path, Pattern, RadialGradient, Rect, Stop, SvgXml } from 'react-native-svg';
@@ -1046,11 +1048,14 @@ export default function OrderTracking() {
   }, [orderId]);
 
   // Check if order is already rated
+  // Admin > User App Settings > Ratings after delivery
+  const ratingRules = useAppConfig("user_app_cms")?.ratings || {}
+  const [showAppRating, setShowAppRating] = useState(false)
   const resRatingVal = Number(order?.ratings?.restaurant?.rating || order?.restaurantRating || 0)
   const delRatingVal = Number(order?.ratings?.deliveryPartner?.rating || order?.deliveryPartnerRating || 0)
 
   const hasRestaurantRating = resRatingVal > 0
-  const hasDeliveryPartner = !!(order?.deliveryPartnerId || order?.deliveryPartnerName)
+  const hasDeliveryPartner = !!(order?.deliveryPartnerId || order?.deliveryPartnerName) && ratingRules.askDelivery !== false
   const hasDeliveryRating = delRatingVal > 0
   const isOrderRated = hasRestaurantRating && (!hasDeliveryPartner || hasDeliveryRating)
 
@@ -1064,15 +1069,15 @@ export default function OrderTracking() {
   }
 
   useEffect(() => {
-    if (!showRatingModal && navigateToHomeAfterRating.current) {
+    if (!showRatingModal && !showAppRating && navigateToHomeAfterRating.current) {
       navigateToHomeAfterRating.current = false
       navigate("/user/home")
     }
-  }, [showRatingModal])
+  }, [showRatingModal, showAppRating])
 
   const handleBackClick = () => {
     const isDelivered = orderStatus === "delivered" || order?.status === "delivered" || Boolean(order?.deliveredAt)
-    if (isDelivered && !isOrderRated) {
+    if (isDelivered && !isOrderRated && ratingRules.enabled !== false) {
       navigateToHomeAfterRating.current = true
       handleOpenRating()
     } else {
@@ -1081,7 +1086,7 @@ export default function OrderTracking() {
   }
 
   const handleSubmitRating = async () => {
-    const deliveryPartnerCheck = !!(order?.deliveryPartnerId || order?.deliveryPartnerName)
+    const deliveryPartnerCheck = hasDeliveryPartner
     const isMissingDeliveryRating = deliveryPartnerCheck && selectedDeliveryRating === null
     if (!order || selectedRestaurantRating === null || isMissingDeliveryRating) {
       toast.error("Please select all required ratings first")
@@ -1135,6 +1140,11 @@ export default function OrderTracking() {
       });
 
       toast.success("Thanks for your feedback!")
+      // Then the app itself, once per customer
+      if (ratingRules.askApp !== false && localStorage.getItem("app_rating_asked") !== "true") {
+        localStorage.setItem("app_rating_asked", "true")
+        setShowAppRating(true)
+      }
       setShowRatingModal(false)
     } catch (error) {
       debugError("Error submitting order ratings:", error)
@@ -2868,6 +2878,13 @@ export default function OrderTracking() {
               </Pressable>
             </View>
           </ScrollView>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showAppRating} onOpenChange={setShowAppRating}>
+        <DialogContent style={s.sheetDialog}>
+          <Text style={{ fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: sp(4), color: t.dark ? colors.white : colors.gray[900] }}>How do you like the Foodie app?</Text>
+          <RateAppForm onDone={() => setShowAppRating(false)} />
         </DialogContent>
       </Dialog>
     </Screen>

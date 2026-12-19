@@ -364,6 +364,28 @@ export const adminAPI = {
     apiClient.get("/food/admin/customization-settings/takeaway-cod", { contextModule: "admin" }),
   getRestaurantSettings: () =>
     apiClient.get("/food/admin/restaurant-settings", { contextModule: "admin" }),
+  /** Admin-editable JSON configs (landing_cms, user_app_cms, restaurant_onboarding, ...). */
+  getAppConfig: (key) =>
+    apiClient.get(`/food/admin/app-config/${key}`, { contextModule: "admin" }),
+  getAppConfigDefaults: (key) =>
+    apiClient.get(`/food/admin/app-config/${key}/defaults`, { contextModule: "admin" }),
+  saveAppConfig: (key, data) =>
+    apiClient.put(`/food/admin/app-config/${key}`, data, { contextModule: "admin" }),
+  /** Messages from the website's Contact form. */
+  getContactMessages: (params) =>
+    apiClient.get("/food/admin/app-config/contact-messages", { params, contextModule: "admin" }),
+  updateContactMessage: (id, status) =>
+    apiClient.patch(`/food/admin/app-config/contact-messages/${id}`, { status }, { contextModule: "admin" }),
+  deleteContactMessage: (id) =>
+    apiClient.delete(`/food/admin/app-config/contact-messages/${id}`, { contextModule: "admin" }),
+  uploadAppConfigMedia: (file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return apiClient.post("/food/admin/app-config/upload", fd, {
+      contextModule: "admin",
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
   updateRestaurantSettings: (data) =>
     apiClient.patch("/food/admin/restaurant-settings", data, { contextModule: "admin" }),
   /** GET /food/admin/delivery/support-tickets/stats - counts by status. */
@@ -3055,3 +3077,10 @@ export const diningAPI = {
 };
 export const heroBannerAPI = createStubAPI();
 export const publicAPI = createStubAPI();
+
+/** Public (no login) admin-controlled config, e.g. getPublicAppConfig("landing_cms"). */
+export const getPublicAppConfig = (key) =>
+  apiClient.get(`/food/public/app-config/${key}`).then((r) => r?.data?.data || null);
+
+/** Website Contact form (no login). */
+export const sendContactMessage = (data) => apiClient.post("/food/public/contact-messages", data);

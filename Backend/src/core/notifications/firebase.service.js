@@ -479,11 +479,23 @@ export const sendPushNotification = async (tokens, payload = {}, { platform } = 
     return { successCount, failureCount, results };
 };
 
+/** Settings > Notifications in the customer app: order updates and offers can be switched off separately. */
+const isPushMutedByUser = async (userId, payload) => {
+    const type = String(payload?.data?.type || '').toLowerCase();
+    const key = /offer|promo|broadcast|coupon/.test(type) ? 'offers' : /order|rider|deliver/.test(type) && !/otp/.test(type) ? 'orders' : null;
+    if (!key) return false;
+    const user = await getOwnerModel('USER')?.findById(userId).select('notificationPrefs').lean();
+    return user?.notificationPrefs?.[key] === false;
+};
+
 export const sendNotificationToOwner = async ({ ownerType, ownerId, payload, platform } = {}) => {
     // Clone payload so broadcast loops don't mutate a shared object
     const enrichedPayload = { ...payload };
 
     try {
+        if (ownerType === 'USER' && (await isPushMutedByUser(ownerId, enrichedPayload))) {
+            return { successCount: 0, failureCount: 0, results: [], muted: true };
+        }
         // Retrieve tokens for requested platform or combine all tokens if platform is undefined
         const rawTokens = await listOwnerTokens({ ownerType, ownerId, platform });
         
@@ -630,7 +642,7 @@ export const broadcastPushToTargetsSafely = async (targets = [], payload = {}) =
             const DB_CHUNK = 1000;
             for (let i = 0; i < ids.length; i += DB_CHUNK) {
                 const chunkIds = ids.slice(i, i + DB_CHUNK);
-                const docs = await model.find({ _id: { $in: chunkIds } }).select('fcmTokens fcmTokenMobile').lean();
+                const docs = await model.find({ _id: { $in: chunkIds }, ...(type === 'USER' ? { 'notificationPrefs.offers': { $ne: false } } : {}) }).select('fcmTokens fcmTokenMobile').lean();
                 for (const doc of docs) {
                     const tokens = readTokensFromDoc(doc);
                     if (tokens.length > 0) allTokens.push(...tokens);

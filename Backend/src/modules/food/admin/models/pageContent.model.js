@@ -18,7 +18,11 @@ const legalPageSchema = new mongoose.Schema(
         content: { type: String, default: '' }, // stored as HTML string
         email: { type: String, default: '' },
         mobile: { type: String, default: '' },
-        faq: { type: String, default: '' }
+        faq: { type: String, default: '' },
+        lastUpdated: { type: String, default: '' },
+        intro: { type: String, default: '' },
+        // Structured extras (refund page: glance cards + step-by-step charges)
+        extra: { type: mongoose.Schema.Types.Mixed, default: undefined }
     },
     { _id: false }
 );
@@ -46,6 +50,7 @@ const pageContentSchema = new mongoose.Schema(
                 'terms', 'terms_user', 'terms_restaurant', 'terms_delivery',
                 'privacy', 'privacy_user', 'privacy_restaurant', 'privacy_delivery',
                 'refund', 'shipping', 'cancellation', 'about',
+                'refund_restaurant', 'refund_delivery', 'shipping_restaurant', 'shipping_delivery', 'cancellation_restaurant', 'cancellation_delivery',
                 'support_user', 'support_restaurant', 'support_delivery'
             ]
         },

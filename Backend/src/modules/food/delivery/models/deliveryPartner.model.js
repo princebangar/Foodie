@@ -74,6 +74,11 @@ const deliveryPartnerSchema = new mongoose.Schema(
         drivingLicensePhoto: {
             type: String
         },
+        alternatePhone: { type: String, trim: true },
+        insuranceCompany: { type: String, trim: true },
+        insurancePolicyNumber: { type: String, trim: true },
+        insuranceExpiry: { type: Date },
+        insurancePhoto: { type: String },
         status: {
             type: String,
             enum: ['pending', 'approved', 'rejected', 'deleted'],

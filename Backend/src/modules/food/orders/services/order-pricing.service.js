@@ -1,3 +1,5 @@
+import { getAppConfig } from '../../admin/services/appConfig.service.js';
+import { restaurantOfferShare as computeRestaurantOfferShare } from '../../growth/growth.service.js';
 import mongoose from 'mongoose';
 import { FoodOrder } from '../models/order.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
@@ -26,7 +28,7 @@ export async function calculateOrderPricing(userId, dto) {
   if (!restaurantId) throw new ValidationError('Restaurant id required');
 
   const restaurant = await FoodRestaurant.findById(restaurantId)
-    .select("status location zoneId restaurantName")
+    .select("status location zoneId restaurantName packagingCharge")
     .lean();
   if (!restaurant) throw new ValidationError("Restaurant not found");
   if (restaurant.status !== "approved")
@@ -76,7 +78,16 @@ export async function calculateOrderPricing(userId, dto) {
   };
 
   const basePackagingFee = feeSettings.packagingFee != null ? Number(feeSettings.packagingFee) : 0;
-  const packagingFee = dto.orderType === "takeaway" ? 0 : basePackagingFee;
+  // The restaurant's own packaging charge (Admin allows it and sets the maximum) replaces the zone fee
+  const [partnerRules, userCms] = await Promise.all([getAppConfig('partner_rules'), getAppConfig('user_app_cms')]);
+  const packagingRule = partnerRules.packagingCharges || {};
+  const ownPackaging = packagingRule.enabled === false
+    ? 0
+    : Math.min(Number(restaurant.packagingCharge) || 0, Number(packagingRule.maxAmount) || 0);
+  const packagingFee = dto.orderType === "takeaway" ? 0 : ownPackaging > 0 ? ownPackaging : basePackagingFee;
+  const isDelivery = (dto.orderType || "delivery") === "delivery";
+  const tip = isDelivery && userCms.tipping?.enabled !== false ? Math.max(0, Number(dto.tipAmount) || 0) : 0;
+  const donation = userCms.feedingIndia?.enabled !== false ? Math.max(0, Number(dto.donationAmount) || 0) : 0;
   let platformFee = feeSettings.platformFee != null ? Number(feeSettings.platformFee) : 0;
 
   const freeUpTo = Number(feeSettings.freeDeliveryUpTo || 0);
@@ -164,6 +175,7 @@ export async function calculateOrderPricing(userId, dto) {
 
   let discount = 0;
   let appliedCoupon = null;
+  let restaurantOfferShare = 0;
   const codeRaw = couponCode;
 
   if (codeRaw) {
@@ -241,6 +253,7 @@ export async function calculateOrderPricing(userId, dto) {
           );
         }
         appliedCoupon = { code: codeRaw, discount };
+        restaurantOfferShare = computeRestaurantOfferShare(offer, baseSubtotal);
       }
     }
   }
@@ -275,7 +288,7 @@ export async function calculateOrderPricing(userId, dto) {
   const total = Math.max(
     0,
     subtotal + packagingFee + deliveryFee + platformFee + tax - discount,
-  );
+  ) + tip + donation;
 
   return {
     pricing: {
@@ -290,6 +303,9 @@ export async function calculateOrderPricing(userId, dto) {
       freeDeliveryUpTo: Number.isFinite(freeUpTo) ? freeUpTo : undefined,
       platformFee,
       discount,
+      tip,
+      donation,
+      restaurantOfferShare,
       couponDiscount,
       diamondSavings: diamondSavings || undefined,
       diamondOffer: diamondOffer || undefined,

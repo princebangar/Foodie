@@ -4,6 +4,19 @@
 import React, { forwardRef } from 'react';
 import { Dimensions } from 'react-native';
 import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
+import { useTheme } from '@/theme';
+
+// Google's "night" look in greys, for dark mode
+const DARK_MAP = [
+  { elementType: 'geometry', stylers: [{ color: '#212121' }] },
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#9E9E9E' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#212121' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#1B2A1E' }] },
+  { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: '#383838' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#4A4A4A' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0E1626' }] },
+];
 
 export const toLatLng = (p) => (p ? { latitude: Number(p.lat ?? p.latitude), longitude: Number(p.lng ?? p.longitude) } : null);
 export const toLatLngLiteral = (c) => (c ? { lat: c.latitude, lng: c.longitude } : null);
@@ -19,6 +32,7 @@ export const regionFor = (center, zoom = 15) => {
 };
 
 export const AppMap = forwardRef(function AppMap({ children, ...props }, ref) {
+  const { dark } = useTheme();
   return (
     <MapView
       ref={ref}
@@ -30,6 +44,7 @@ export const AppMap = forwardRef(function AppMap({ children, ...props }, ref) {
       showsIndoors={false}
       loadingEnabled
       {...props}
+      customMapStyle={dark ? DARK_MAP : props.customMapStyle}
     >
       {children}
     </MapView>

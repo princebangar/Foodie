@@ -461,7 +461,13 @@ const COLLECTED_COD_ORDER_EXPR = {
 };
 const DASHBOARD_PLATFORM_FEE_EXPR = { $ifNull: ['$pricing.platformFee', 0] };
 const DASHBOARD_DELIVERY_FEE_EXPR = { $ifNull: ['$pricing.deliveryFee', 0] };
-const DASHBOARD_RIDER_EARNING_EXPR = { $ifNull: ['$riderEarning', 0] };
+// Without the customer's tip: a tip passes through and is no cost to the platform
+const DASHBOARD_RIDER_EARNING_EXPR = {
+    $subtract: [
+        { $ifNull: ['$riderEarning', 0] },
+        { $cond: [{ $eq: ['$tipCredited', true] }, { $ifNull: ['$pricing.tip', 0] }, 0] }
+    ]
+};
 
 const getDateRangeByPeriod = (periodRaw) => {
     const period = String(periodRaw || 'overall').trim().toLowerCase();
@@ -742,7 +748,12 @@ export async function getDashboardStats(query = {}) {
                                                         { $ifNull: ['$pricing.packagingFee', 0] }
                                                     ]
                                                 },
-                                                { $ifNull: ['$pricing.restaurantCommission', 0] }
+                                                {
+                                                    $add: [
+                                                        { $ifNull: ['$pricing.restaurantCommission', 0] },
+                                                        { $ifNull: ['$pricing.restaurantOfferShare', 0] }
+                                                    ]
+                                                }
                                             ]
                                         }
                                     ]
@@ -1157,7 +1168,7 @@ export async function getTransactionReport(query = {}) {
             .lean(),
         FoodOrder.countDocuments(match),
         FoodOrder.find(match)
-            .select('pricing orderStatus payment riderEarning dispatch.deliveryPartnerId')
+            .select('pricing orderStatus payment riderEarning tipCredited dispatch.deliveryPartnerId')
             .lean(),
     ]);
 
@@ -1269,12 +1280,13 @@ export async function getTransactionReport(query = {}) {
         const platformFee = toNum(pricing.platformFee);
         const deliveryFee = toNum(pricing.deliveryFee);
         const tax = toNum(pricing.tax);
-        const rider = toNum(order.riderEarning);
+        const rider = toNum(order.riderEarning) - (order.tipCredited ? toNum(pricing.tip) : 0);
+        const offerShare = toNum(pricing.restaurantOfferShare);
         const subtotal = toNum(pricing.subtotal);
         const baseSubtotal = toNum(pricing.baseSubtotal ?? pricing.subtotal);
         const markupTotal = toNum(pricing.markupTotal);
         const packaging = toNum(pricing.packagingFee);
-        const couponDiscount = toNum(pricing.discount);
+        const couponDiscount = Math.max(0, toNum(pricing.discount) - offerShare);
         const os = String(order.orderStatus || '').toLowerCase();
         const pay = String(order?.payment?.status || '').toLowerCase();
         const deliveryNet = Math.max(0, deliveryFee - rider);
@@ -1291,7 +1303,7 @@ export async function getTransactionReport(query = {}) {
             adminMarkup += markupTotal;
             adminDeliveryNet += deliveryNet;
             adminGst += tax;
-            restaurantEarning += Math.max(0, baseSubtotal + packaging - commission);
+            restaurantEarning += Math.max(0, baseSubtotal + packaging - commission - offerShare);
             if (markupTotal > 0) {
                 const prev = markupByRestaurantMap.get(restaurantKey) || {
                     restaurantId: restaurantKey,
@@ -2964,9 +2976,11 @@ function posDeliveredOrderMoneyBreakdown(order) {
             : Math.max(0, total - subtotal - packagingFee - deliveryFee - tax + discount);
     const rider = toNum(order?.riderEarning);
     const riderShare = order?.dispatch?.deliveryPartnerId ? rider : 0;
-    const restaurantShare = Math.max(0, baseSubtotal + packagingFee - commission);
+    const tipPaid = order?.tipCredited ? toNum(pricing.tip) : 0;
+    const offerShare = toNum(pricing.restaurantOfferShare);
+    const restaurantShare = Math.max(0, baseSubtotal + packagingFee - commission - offerShare);
     // Coupon discount is platform-funded (restaurant share is not reduced).
-    const platformNetProfit = Math.max(0, platformFee + deliveryFee + commission + markupTotal - discount - riderShare);
+    const platformNetProfit = Math.max(0, platformFee + deliveryFee + commission + markupTotal + offerShare - discount - (riderShare - tipPaid));
 
     return {
         subtotal,
@@ -2993,7 +3007,7 @@ export async function getRestaurantAnalytics(restaurantId) {
         FoodRestaurant.findById(rId).lean(),
         FoodRestaurantCommission.findOne({ restaurantId: rId, status: { $ne: false } }).lean(),
         FoodOrder.find({ restaurantId: rId })
-            .select('orderStatus createdAt userId pricing riderEarning dispatch.deliveryPartnerId')
+            .select('orderStatus createdAt userId pricing riderEarning tipCredited dispatch.deliveryPartnerId')
             .lean(),
     ]);
 
@@ -6193,6 +6207,8 @@ export async function getDeliveryWallets(query = {}) {
     const cashDepositsMap = new Map(cashDepositsList.map(d => [String(d._id), d.depositedCash]));
     const bonusMap = new Map(bonusList.map(b => [String(b._id), b.total]));
     const withdrawalMap = new Map(withdrawalList.map(w => [String(w._id), w]));
+    const { sumPartnerChargesFor } = await import('../../growth/growth.service.js');
+    const chargeMap = await sumPartnerChargesFor('DELIVERY_PARTNER', partnerIds);
     const walletMap = new Map(allWallets.map(w => [String(w.deliveryPartnerId), w]));
 
     const wallets = partners.map((p) => {
@@ -6228,7 +6244,7 @@ export async function getDeliveryWallets(query = {}) {
         const wInfo = withdrawalMap.get(partnerIdStr);
         const totalWithdrawn = Number(wInfo?.totalWithdrawn) || 0;
         const pendingWithdrawals = Number(wInfo?.pendingWithdrawals) || 0;
-        const pocketBalance = Math.max(0, (totalEarned + totalBonus) - (totalWithdrawn + pendingWithdrawals));
+        const pocketBalance = Math.max(0, (totalEarned + totalBonus) - (totalWithdrawn + pendingWithdrawals) - (chargeMap.get(partnerIdStr) || 0));
 
         return {
             walletId: wallet?._id,

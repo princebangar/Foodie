@@ -167,6 +167,10 @@ export const registerDeliveryPartner = async (payload, files) => {
         );
     }
 
+    if (files?.insurancePhoto?.[0]) {
+        images.insurancePhoto = await uploadImageBuffer(files.insurancePhoto[0].buffer, 'food/delivery/insurance');
+    }
+
     const normalizedEmail =
         email && String(email).trim() ? String(email).trim().toLowerCase() : undefined;
 
@@ -187,6 +191,10 @@ export const registerDeliveryPartner = async (payload, files) => {
             drivingLicenseNumber,
             panNumber,
             aadharNumber,
+            alternatePhone: payload.alternatePhone || undefined,
+            insuranceCompany: payload.insuranceCompany || undefined,
+            insurancePolicyNumber: payload.insurancePolicyNumber || undefined,
+            insuranceExpiry: payload.insuranceExpiry ? new Date(payload.insuranceExpiry) : undefined,
             status: 'pending',
             ...(fcmToken
                 ? (platform === 'mobile'

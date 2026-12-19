@@ -24,6 +24,7 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE",
         "android.permission.WAKE_LOCK"
@@ -34,7 +35,6 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",
-        "android.permission.RECORD_AUDIO",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
@@ -50,6 +50,13 @@
       "expo-secure-store",
       "expo-image",
       "expo-sharing",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Foodie Restaurant uses the microphone for voice search.",
+          "speechRecognitionPermission": "Foodie Restaurant uses speech recognition for voice search."
+        }
+      ],
       "expo-task-manager",
       [
         "expo-font",

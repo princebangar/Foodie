@@ -12,6 +12,7 @@ import { hydrateStorage } from '@/lib/storage';
 import { RouteSync, navigateTo } from '@/lib/router';
 import { routeFromNotification } from '@/lib/push';
 import { ThemeProvider, restaurantTheme } from '@/theme';
+import { isDarkMode } from '@/theme/dark/darkMode';
 import { FontScope, Toaster } from '@/native/ui';
 import { PaymentHost } from '@/native/PaymentHost';
 import { AnimatedSplash, SPLASH_BG } from '@/native/AnimatedSplash';
@@ -59,8 +60,8 @@ export default function RootLayout() {
     <AnimatedSplash ready={ready} onShown={() => SplashScreen.hideAsync().catch(() => {})} onDone={() => {
         setSplashDone(true);
         markSplashDone();
-        // the window behind the app (seen for a moment while the keyboard opens / closes) was black in dark mode: white
-        SystemUI.setBackgroundColorAsync('#FFFFFF').catch(() => {});
+        // the window behind the app (seen for a moment while the keyboard opens / closes): page colour of the theme
+        SystemUI.setBackgroundColorAsync(isDarkMode() ? '#0B0B0B' : '#FFFFFF').catch(() => {});
       }} />
   );
 

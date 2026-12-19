@@ -102,7 +102,8 @@ export async function createInitialTransaction(order) {
     const baseSubtotal =
         Number(order.pricing?.baseSubtotal ?? order.pricing?.subtotal ?? 0) || 0;
     const markupTotal = Math.max(0, Number(order.pricing?.markupTotal ?? 0) || 0);
-    const restaurantNet = baseSubtotal + (order.pricing?.packagingFee || 0) - restaurantCommission;
+    const offerShare = Math.max(0, Number(order.pricing?.restaurantOfferShare || 0) || 0);
+    const restaurantNet = baseSubtotal + (order.pricing?.packagingFee || 0) - restaurantCommission - offerShare;
     // Coupon discount is platform-funded: the restaurant keeps its full share, so the
     // platform's net goes down by the discount (total = restaurant + rider + platform).
     const couponDiscount = Math.max(0, Number(order.pricing?.discount || 0) || 0);
@@ -111,7 +112,8 @@ export async function createInitialTransaction(order) {
         (order.pricing?.platformFee || 0) +
             (order.pricing?.deliveryFee || 0) +
             restaurantCommission +
-            markupTotal -
+            markupTotal +
+            offerShare -
             couponDiscount -
             riderShare,
     );

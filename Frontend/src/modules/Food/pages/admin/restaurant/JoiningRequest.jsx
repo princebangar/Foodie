@@ -1,3 +1,4 @@
+import PartnerDocuments from "@food/components/admin/PartnerDocuments"
 import { useState, useMemo, useEffect, useRef } from "react"
 import { 
   Search, Filter, Eye, Check, X, UtensilsCrossed, ArrowUpDown, Loader2,
@@ -999,6 +1000,8 @@ export default function JoiningRequest() {
                         </div>
                       </div>
                     </div>
+
+                  <PartnerDocuments type="restaurant" id={r._id} />
 
                   {/* Registration Documents – flat schema (PAN, GST, FSSAI, Bank) */}
                   {restaurantPhotoList.length > 0 && (

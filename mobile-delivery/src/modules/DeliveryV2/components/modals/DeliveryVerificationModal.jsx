@@ -14,7 +14,9 @@ import {
 } from 'lucide-react-native';
 import { AppImage, Dialog, Text, TextInput, useBottomNavSpace } from '@/native/ui';
 import { alpha, colors, deliveryTheme, fonts } from '@/theme';
+import { keepColors } from '@/theme/dark/darkMode';
 import { toast } from '@/lib/toast';
+import { useAppConfig } from '@/lib/appConfig';
 import { deliveryAPI } from '@food/api';
 import { showUserFacingApiError } from '@/shared/utils/apiError';
 import { ActionSlider } from '@/modules/DeliveryV2/components/ui/ActionSlider';
@@ -411,7 +413,8 @@ const PaymentModal = ({ order, otpString, onComplete, onClose }) => {
 };
 
 export const DeliveryVerificationModal = ({ order, onComplete, onClose }) => {
-  const alreadyVerified = !!order?.deliveryVerification?.dropOtp?.verified;
+  const otpOff = useAppConfig('partner_rules')?.otp?.customerDeliveryOtp === false;
+  const alreadyVerified = otpOff || !!order?.deliveryVerification?.dropOtp?.verified;
   const paymentMethod = (
     order?.paymentMethod ||
     order?.payment?.method ||
@@ -428,7 +431,7 @@ export const DeliveryVerificationModal = ({ order, onComplete, onClose }) => {
     }
     return 'otp';
   });
-  const [verifiedOtp, setVerifiedOtp] = useState(alreadyVerified ? (order.deliveryVerification.dropOtp.code || '') : '');
+  const [verifiedOtp, setVerifiedOtp] = useState(alreadyVerified ? (order?.deliveryVerification?.dropOtp?.code || '') : '');
 
   const handleOtpVerified = (otpValue) => {
     setVerifiedOtp(otpValue);
@@ -463,7 +466,7 @@ export const DeliveryVerificationModal = ({ order, onComplete, onClose }) => {
             <CheckCircle2 size={28} color={deliveryTheme.primary} />
           </View>
           <View>
-            <Text style={styles.stepTitle}>OTP Verified</Text>
+            <Text style={styles.stepTitle}>{otpOff ? 'Complete Delivery' : 'OTP Verified'}</Text>
             <Text style={[styles.stepSub, { color: deliveryTheme.primary }]}>Payment Received Online</Text>
           </View>
         </View>
@@ -553,7 +556,7 @@ const styles = StyleSheet.create({
   qrTitle: { color: colors.gray[950], fontWeight: '700', fontSize: 20, lineHeight: 28, marginBottom: 8, fontFamily: fonts.sora },
   qrSub: { color: colors.gray[500], fontSize: 14, lineHeight: 20, marginBottom: 32, fontWeight: '500' },
   qrWrap: { alignItems: 'center', gap: 16, backgroundColor: colors.gray[50], borderRadius: 24, borderWidth: 2, borderColor: deliveryTheme.border, padding: 12, marginBottom: 16, width: '100%' },
-  qrFrame: { width: 256, height: 256, borderRadius: 16, borderWidth: 2, borderColor: deliveryTheme.border, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 6 },
+  qrFrame: keepColors({ width: 256, height: 256, borderRadius: 16, borderWidth: 2, borderColor: deliveryTheme.border, backgroundColor: colors.white, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', padding: 6 }),
   qrCropBox: { width: '100%', height: '100%', overflow: 'hidden' },
   // web: object-cover scale-[1.60] -translate-y-[6%] translate-x-[0.8%] (crops Razorpay's QR card to the code)
   qrImageCropped: { transform: [{ translateX: 2 }, { translateY: -15 }, { scale: 1.6 }] },

@@ -66,6 +66,8 @@ export function validateCalculateOrderDto(body) {
         deliveryAddressId: z.string().optional(),
         zoneId: z.string().optional(),
         couponCode: z.string().nullable().optional(),
+        tipAmount: z.number().int().min(0).max(500).optional(),
+        donationAmount: z.number().int().min(0).max(500).optional(),
         deliveryFleet: z.string().optional(),
         orderType: z.enum(['delivery', 'dining', 'takeaway']).optional().default('delivery')
     }).superRefine((data, ctx) => {
@@ -98,6 +100,8 @@ export function validateCreateOrderDto(body) {
         customerPhone: z.string().optional(),
         pricing: pricingSchema,
         couponCode: z.string().nullable().optional(),
+        tipAmount: z.number().int().min(0).max(500).optional(),
+        donationAmount: z.number().int().min(0).max(500).optional(),
         deliveryFleet: z.string().optional(),
         note: z.string().optional(),
         restaurantNote: z.string().optional(),

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { getAppName, getStoreLink } from "./appLinks"
+import { loadLandingCms } from "./useLandingCms"
 
 /**
  * Target of the landing page QR code (/get-app, optionally ?app=restaurant|delivery).
@@ -10,7 +11,12 @@ import { getAppName, getStoreLink } from "./appLinks"
 export default function GetAppPage() {
   const [params] = useSearchParams()
   const app = params.get("app") || "user"
-  const [url] = useState(() => getStoreLink(app))
+  const [url, setUrl] = useState(() => getStoreLink(app))
+
+  // Store links are edited in Admin > Website Landing Page; load them before deciding
+  useEffect(() => {
+    loadLandingCms().then(() => setUrl(getStoreLink(app)))
+  }, [app])
 
   useEffect(() => {
     if (url) window.location.replace(url)

@@ -12,7 +12,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { LinearGradient } from "expo-linear-gradient"
 import { BlurView } from "expo-blur"
 import Svg, { Circle, Line, Rect } from "react-native-svg"
-import { ArrowLeft, Phone, Loader2, X, User } from "lucide-react-native"
+import { ArrowLeft, Phone, Loader2, X, User, ChevronDown, Check } from "lucide-react-native"
+import { useAppConfig } from "@/lib/appConfig"
 import { Link, useNavigate } from "@/lib/router"
 import { toast } from "@/lib/toast"
 import { Text, TextInput } from "@/native/ui"
@@ -27,6 +28,8 @@ import { LoginImageSlider, LoginSliderDots, useLoginImageSlider } from "../compo
 
 const SLIDER_ASPECT = 1350 / 1080
 const SLIDER_SCREEN_SHARE = 0.52 // web 0.56: the sheet also holds "Continue as Guest" now
+const REMEMBER_KEY = "user_login_remember"
+const DEFAULT_COUNTRY = { code: "IN", name: "India", dial: "+91", flag: "🇮🇳", digits: 10 }
 const SHEET_MIN_HEIGHT = 330 // small phones: the banner gives way so the sheet (with the guest button) fits
 const RED = "#E23744"
 
@@ -58,7 +61,21 @@ export default function UnifiedOTPFastLogin() {
   const ENV = globalThis.__ENV__ || {}
   const defaultTestPhone =
     ENV.VITE_USE_DEFAULT_TEST_PHONE === "true" ? String(ENV.VITE_DEFAULT_TEST_PHONE || "").replace(/\D/g, "").slice(0, 10) : ""
-  const [phoneNumber, setPhoneNumber] = useState(defaultTestPhone)
+  // Admin > User App Settings > Login: countries, default country, "Remember my login"
+  const loginCfg = useAppConfig("user_app_cms")?.login || {}
+  const countries = (loginCfg.countries || []).filter((c) => c && c.enabled !== false && c.dial)
+  const remembered = (() => {
+    try { return JSON.parse(localStorage.getItem(REMEMBER_KEY) || "null") } catch { return null }
+  })()
+  const [countryCode, setCountryCode] = useState(remembered?.country || null)
+  const country =
+    countries.find((c) => c.code === (countryCode || loginCfg.defaultCountry || "IN")) || countries[0] || DEFAULT_COUNTRY
+  const phoneDigits = Number(country.digits) || 10
+  const [countryOpen, setCountryOpen] = useState(false)
+  const [rememberMe, setRememberMe] = useState(remembered ? true : loginCfg.rememberMeDefault !== false)
+  const [phoneNumber, setPhoneNumber] = useState(defaultTestPhone || remembered?.phone || "")
+  // India keeps the plain 10-digit number (existing accounts); other countries send the full international number
+  const fullPhone = country.code === "IN" ? phoneNumber : `${String(country.dial).replace(/\D/g, "")}${phoneNumber}`
   const [otp, setOtp] = useState("")
   const [phoneError, setPhoneError] = useState("")
   const [otpError, setOtpError] = useState("")
@@ -152,15 +169,19 @@ export default function UnifiedOTPFastLogin() {
 
   const handleSendOTP = async () => {
     const phone = normalizedPhone()
-    if (phone.length < 10) {
-      setPhoneError("Please enter a valid 10-digit mobile number")
+    if (String(phoneNumber).length < Math.min(phoneDigits, 10) || phone.length < 8) {
+      setPhoneError(`Please enter a valid ${phoneDigits}-digit mobile number`)
       return
     }
+    try {
+      if (rememberMe) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ phone: phoneNumber, country: country.code }))
+      else localStorage.removeItem(REMEMBER_KEY)
+    } catch {}
     if (submitting.current) return
     submitting.current = true
     setLoading(true)
     try {
-      await authAPI.sendOTP(phoneNumber, "login", null)
+      await authAPI.sendOTP(fullPhone, "login", null)
       setOtp("")
       setOtpError("")
       setBlockTimer(0)
@@ -183,7 +204,7 @@ export default function UnifiedOTPFastLogin() {
 
   const handleResendOTP = async () => {
     const phone = normalizedPhone()
-    if (phone.length < 10) {
+    if (phone.length < 8) {
       toast.error("Please enter a valid phone number")
       return
     }
@@ -191,7 +212,7 @@ export default function UnifiedOTPFastLogin() {
     submitting.current = true
     setLoading(true)
     try {
-      await authAPI.sendOTP(phoneNumber, "login", null)
+      await authAPI.sendOTP(fullPhone, "login", null)
       setOtp("")
       setResendTimer(RESEND_COOLDOWN_SECONDS)
       toast.success("OTP resent successfully.")
@@ -243,7 +264,7 @@ export default function UnifiedOTPFastLogin() {
 
       if (data.needsName) {
         setShowRestorePopup(false)
-        setPendingVerify({ phone: phoneNumber, otp: otpCode, fcmToken, platform, confirmAction })
+        setPendingVerify({ phone: fullPhone, otp: otpCode, fcmToken, platform, confirmAction })
         setShowNameModal(true)
         setLoading(false)
         submitting.current = false
@@ -281,7 +302,7 @@ export default function UnifiedOTPFastLogin() {
       const nameRequired = /name\s+is\s+required.*first[- ]?time|first[- ]?time.*name\s+is\s+required|first[- ]?time\s*sign\s*up/i.test(String(msg))
       if (nameRequired) {
         setShowRestorePopup(false)
-        setPendingVerify({ phone: phoneNumber, otp: otpCode, fcmToken, platform, confirmAction })
+        setPendingVerify({ phone: fullPhone, otp: otpCode, fcmToken, platform, confirmAction })
         setShowNameModal(true)
         return
       }
@@ -308,7 +329,7 @@ export default function UnifiedOTPFastLogin() {
       toast.error("Please enter the 4-digit OTP")
       return
     }
-    await processVerify(phoneNumber, otpDigits)
+    await processVerify(fullPhone, otpDigits)
   }
 
   const handleNameSubmit = async () => {
@@ -447,6 +468,30 @@ export default function UnifiedOTPFastLogin() {
     // a tap anywhere outside the number box (the banner, the sheet) closes the keyboard and takes the focus away
     <Pressable style={s.root} onPress={Keyboard.dismiss} accessible={false}>
       <StatusBar style="light" />
+      <Modal visible={countryOpen} transparent animationType="slide" onRequestClose={() => setCountryOpen(false)}>
+        <Pressable style={s.countryBackdrop} onPress={() => setCountryOpen(false)} />
+        <View style={[s.countrySheet, { paddingBottom: insets.bottom + 12 }]}>
+          <Text style={s.countryTitle}>Select country</Text>
+          <ScrollView style={{ maxHeight: 420 }}>
+            {countries.map((c) => (
+              <Pressable
+                key={c.code + c.dial}
+                onPress={() => {
+                  setCountryCode(c.code)
+                  setPhoneNumber((p) => p.slice(0, Number(c.digits) || 10))
+                  setCountryOpen(false)
+                }}
+                style={({ pressed }) => [s.countryRow, pressed && { backgroundColor: colors.gray[50] }]}
+              >
+                <Text style={{ fontSize: 22, width: 34 }}>{c.flag}</Text>
+                <Text style={s.countryName}>{c.name}</Text>
+                <Text style={s.countryDial}>{c.dial}</Text>
+                {c.code === country.code ? <Check size={18} color={RED} /> : <View style={{ width: 18 }} />}
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
       <LoginExitGuard enabled={step === 1} dirty={phoneNumber.length > 0} accent={RED} />
       <LoginImageSlider slider={slider} height={sliderHeight} />
 
@@ -468,21 +513,26 @@ export default function UnifiedOTPFastLogin() {
         >
           <Text style={s.title}>Log in or sign up</Text>
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={[s.field, { width: 66, alignItems: "center", justifyContent: "center" }]}>
-              <IndiaFlag />
-            </View>
+            <Pressable
+              onPress={() => loginCfg.showCountryPicker !== false && countries.length > 1 && setCountryOpen(true)}
+              accessibilityLabel={`Country ${country.name}`}
+              style={[s.field, { width: 76, flexDirection: "row", gap: 4, alignItems: "center", justifyContent: "center" }]}
+            >
+              {country.code === "IN" ? <IndiaFlag /> : <Text style={{ fontSize: 22 }}>{country.flag}</Text>}
+              {loginCfg.showCountryPicker !== false && countries.length > 1 ? <ChevronDown size={14} color="#9CA3AF" /> : null}
+            </Pressable>
             <View style={[s.field, { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16 }]}>
-              <Text style={s.prefix}>+91</Text>
+              <Text style={s.prefix}>{country.dial}</Text>
               <TextInput
                 value={phoneNumber}
                 onChangeText={(v) => {
-                  setPhoneNumber(String(v || "").replace(/\D/g, "").slice(0, 10))
+                  setPhoneNumber(String(v || "").replace(/\D/g, "").slice(0, phoneDigits))
                   setPhoneError("")
                 }}
                 keyboardType="phone-pad"
                 autoComplete="tel"
                 textContentType="telephoneNumber"
-                maxLength={10}
+                maxLength={phoneDigits}
                 placeholder="Enter Phone Number"
                 placeholderTextColor="#AFB4C0"
                 cursorColor={RED}
@@ -495,6 +545,17 @@ export default function UnifiedOTPFastLogin() {
             </View>
           </View>
           {phoneError ? <Text style={s.phoneError}>{phoneError}</Text> : null}
+          {loginCfg.showRememberMe !== false && (
+            <Pressable
+              onPress={() => setRememberMe((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: rememberMe }}
+              style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14 }}
+            >
+              <View style={[s.checkbox, rememberMe && s.checkboxOn]}>{rememberMe ? <Check size={14} color={colors.white} strokeWidth={3} /> : null}</View>
+              <Text style={s.rememberText}>Remember my login for faster sign-in</Text>
+            </Pressable>
+          )}
           <Pressable onPress={handleSendOTP} disabled={loading} style={({ pressed }) => [s.primary, { marginTop: 20 }, pressed && { backgroundColor: "#CB202D" }]}>
             {loading && step === 1 ? <Spinner /> : <Text style={s.primaryText}>Continue</Text>}
           </Pressable>
@@ -543,7 +604,7 @@ export default function UnifiedOTPFastLogin() {
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 12, paddingBottom: keyboard }}>
           <Text style={[s.otpText, { marginTop: 24 }]}>We have sent a verification code to</Text>
-          <Text style={[s.otpText, { marginTop: 6, fontWeight: "600" }]}>+91-{phoneNumber}</Text>
+          <Text style={[s.otpText, { marginTop: 6, fontWeight: "600" }]}>{country.dial}-{phoneNumber}</Text>
 
           <View style={{ marginTop: 44, flexDirection: "row", justifyContent: "center", gap: 17 }}>
             {[0, 1, 2, 3].map((index) => (
@@ -675,13 +736,13 @@ export default function UnifiedOTPFastLogin() {
             </View>
             <Text style={s.restoreTitle}>Account Found!</Text>
             <Text style={s.restoreText}>
-              A deleted account for <Text style={{ fontWeight: "700", color: t.dark ? colors.white : colors.gray[900] }}>+91 {phoneNumber}</Text> was found. Do you want
+              A deleted account for <Text style={{ fontWeight: "700", color: t.dark ? colors.white : colors.gray[900] }}>{country.dial} {phoneNumber}</Text> was found. Do you want
               to restore your old data or start fresh with a new account?
             </Text>
             <View style={{ gap: 16 }}>
               <Pressable
                 onPress={async () => {
-                  await processVerify(phoneNumber, otp, "restore")
+                  await processVerify(fullPhone, otp, "restore")
                   setShowRestorePopup(false)
                 }}
                 style={({ pressed }) => [s.restoreBtn, pressed && { backgroundColor: "#B91C1C" }]}
@@ -690,7 +751,7 @@ export default function UnifiedOTPFastLogin() {
               </Pressable>
               <Pressable
                 onPress={async () => {
-                  await processVerify(phoneNumber, otp, "new")
+                  await processVerify(fullPhone, otp, "new")
                   setShowRestorePopup(false)
                 }}
                 style={({ pressed }) => [s.newBtn, pressed && { backgroundColor: t.dark ? colors.gray[800] : colors.gray[50] }]}
@@ -735,6 +796,15 @@ const useStyles = makeStyles(({ dark }) => ({
     includeFontPadding: false,
     textAlignVertical: "center",
   },
+  checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 1.5, borderColor: "#B8BEC9", alignItems: "center", justifyContent: "center" },
+  checkboxOn: { backgroundColor: RED, borderColor: RED },
+  rememberText: { fontSize: 14, color: dark ? colors.gray[300] : "#4B5563" },
+  countryBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)" },
+  countrySheet: { backgroundColor: dark ? "#111" : colors.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16, paddingHorizontal: 16 },
+  countryTitle: { fontSize: 17, fontWeight: "700", color: dark ? colors.white : colors.gray[900], marginBottom: 8 },
+  countryRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: dark ? colors.gray[800] : colors.gray[100] },
+  countryName: { flex: 1, fontSize: 15, color: dark ? colors.gray[200] : colors.gray[800] },
+  countryDial: { fontSize: 14, color: colors.gray[500] },
   phoneError: { marginTop: 8, fontSize: 13, lineHeight: 18, fontWeight: "500", color: dark ? colors.red[500] : colors.red[600] },
   primary: { height: 52, width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 8, backgroundColor: RED },
   primaryText: { fontSize: 20, lineHeight: 26, color: colors.white },

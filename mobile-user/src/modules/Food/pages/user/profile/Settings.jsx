@@ -11,6 +11,8 @@ import UserDeleteAccountDialog from "@/shared/components/UserDeleteAccountDialog
 import { authAPI } from "@food/api";
 import { clearModuleAuth } from "@food/utils/auth";
 import { showAccountDeletedToast } from "@/shared/utils/customToasts";
+import NotificationSettings from "@food/components/user/NotificationSettings";
+import { useAppConfig } from "@/lib/appConfig";
 import AnimatedPage from "@food/components/user/AnimatedPage";
 
 export default function Settings() {
@@ -21,6 +23,7 @@ export default function Settings() {
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [deleteCaptcha, setDeleteCaptcha] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const showNotifications = useAppConfig("user_app_cms")?.profile?.showNotificationSettings !== false;
 
   const handleDeleteAccount = async () => {
     if (isDeleting || deleteCaptcha !== "DELETE") return;
@@ -101,6 +104,7 @@ export default function Settings() {
               </View>
             )}
           </Pressable>
+          {showNotifications && <NotificationSettings />}
         </View>
       </ScrollView>
 

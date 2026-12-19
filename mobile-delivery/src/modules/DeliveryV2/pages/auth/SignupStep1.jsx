@@ -12,6 +12,9 @@ import { EMAIL_REGEX } from "@/shared/utils/emailValidation"
 import { prefetchModuleFcmToken } from "@food/utils/firebaseMessaging"
 import { getStoredDeliveryReferral, normalizeDeliveryReferralInput } from "../../utils/deliveryReferral"
 import useDeliveryReferEarnVisible from "../../hooks/useDeliveryReferEarnVisible"
+import { useAppConfig } from "@/lib/appConfig"
+import { expiryToIso } from "../../utils/insuranceDate"
+
 const debugError = () => {}
 
 const VEHICLE_OPTIONS = [
@@ -68,6 +71,11 @@ export default function SignupStep1() {
     return base
   })
   const [errors, setErrors] = useState({})
+  // Admin > Partner Onboarding & Rules > Delivery onboarding: which fields are shown / mandatory
+  const rules = useAppConfig("delivery_onboarding")?.fields || {}
+  const shows = (key) => rules[key]?.enabled !== false
+  const needs = (key) => shows(key) && rules[key]?.required !== false
+  const needsNew = (key) => rules[key]?.enabled === true && rules[key]?.required === true
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [focused, setFocused] = useState(null)
   const [vehicleSheetOpen, setVehicleSheetOpen] = useState(false)
@@ -137,6 +145,16 @@ export default function SignupStep1() {
       updatedValue = value.replace(/\D/g, "").slice(0, 12)
     }
 
+    if (name === "alternatePhone") {
+      updatedValue = value.replace(/\D/g, "").slice(0, 10)
+    }
+
+    if (name === "insuranceExpiry") {
+      // DD/MM/YYYY while typing
+      const d = value.replace(/\D/g, "").slice(0, 8)
+      updatedValue = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/")
+    }
+
     if (name === "city" || name === "state") {
       updatedValue = sanitizeLocationValue(value)
     }
@@ -203,20 +221,46 @@ export default function SignupStep1() {
       newErrors.vehicleNumber = "Invalid Indian vehicle number format (e.g., MH12AB1234)"
     }
 
+    const alternate = String(formData.alternatePhone || "")
+    if (shows("alternatePhone")) {
+      if (!alternate) {
+        if (needsNew("alternatePhone")) newErrors.alternatePhone = "Alternate number is required"
+      } else if (!/^[6-9]\d{9}$/.test(alternate)) {
+        newErrors.alternatePhone = "Enter a valid 10 digit number"
+      } else if (alternate === String(formData.phone || "").replace(/\D/g, "").slice(-10)) {
+        newErrors.alternatePhone = "Use a number different from your login number"
+      }
+    }
+    if (needsNew("insuranceCompany") && !String(formData.insuranceCompany || "").trim()) {
+      newErrors.insuranceCompany = "Insurance company is required"
+    }
+    if (needsNew("insurancePolicyNumber") && !String(formData.insurancePolicyNumber || "").trim()) {
+      newErrors.insurancePolicyNumber = "Policy number is required"
+    }
+    if (shows("insuranceExpiry")) {
+      if (!formData.insuranceExpiry) {
+        if (needsNew("insuranceExpiry")) newErrors.insuranceExpiry = "Insurance expiry is required"
+      } else {
+        const iso = expiryToIso(formData.insuranceExpiry)
+        if (!iso) newErrors.insuranceExpiry = "Enter the date as DD/MM/YYYY"
+        else if (new Date(`${iso}T23:59:59`) < new Date()) newErrors.insuranceExpiry = "This insurance has expired"
+      }
+    }
+
     if (!formData.drivingLicenseNumber.trim()) {
-      newErrors.drivingLicenseNumber = "Driving license number is required"
+      if (needs("drivingLicenseNumber")) newErrors.drivingLicenseNumber = "Driving license number is required"
     } else if (!/^[A-Z]{2}[0-9]{2}[0-9]{4}[0-9]{7}$/.test(formData.drivingLicenseNumber)) {
       newErrors.drivingLicenseNumber = "Invalid DL format (e.g., MH1220110012345)"
     }
 
     if (!formData.panNumber.trim()) {
-      newErrors.panNumber = "PAN number is required"
+      if (needs("panNumber")) newErrors.panNumber = "PAN number is required"
     } else if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(formData.panNumber)) {
       newErrors.panNumber = "Invalid PAN format (e.g., ABCDE1234F)"
     }
 
     if (!formData.aadharNumber.trim()) {
-      newErrors.aadharNumber = "Aadhar number is required"
+      if (needs("aadhaarNumber")) newErrors.aadharNumber = "Aadhar number is required"
     } else if (!/^\d{12}$/.test(formData.aadharNumber.replace(/\s/g, ""))) {
       newErrors.aadharNumber = "Aadhar number must be 12 digits"
     }
@@ -247,7 +291,11 @@ export default function SignupStep1() {
         vehicleNumber: formData.vehicleNumber.trim(),
         drivingLicenseNumber: formData.drivingLicenseNumber.trim().toUpperCase(),
         panNumber: formData.panNumber.trim().toUpperCase(),
-        aadharNumber: formData.aadharNumber.replace(/\s/g, "")
+        aadharNumber: formData.aadharNumber.replace(/\s/g, ""),
+        alternatePhone: shows("alternatePhone") ? formData.alternatePhone || "" : "",
+        insuranceCompany: shows("insuranceCompany") ? String(formData.insuranceCompany || "").trim() : "",
+        insurancePolicyNumber: shows("insurancePolicyNumber") ? String(formData.insurancePolicyNumber || "").trim() : "",
+        insuranceExpiry: shows("insuranceExpiry") ? formData.insuranceExpiry || "" : "",
       }
       sessionStorage.setItem("deliverySignupDetails", JSON.stringify(details))
       navigate("/food/delivery/signup/documents")
@@ -266,7 +314,7 @@ export default function SignupStep1() {
   ]
 
   const inputProps = (name) => ({
-    value: formData[name],
+    value: formData[name] || "",
     onChangeText: (value) => handleChange(name, value),
     onFocus: () => setFocused(name),
     onBlur: () => setFocused((cur) => (cur === name ? null : cur)),
@@ -312,6 +360,12 @@ export default function SignupStep1() {
             />
           </Field>
 
+          {shows("alternatePhone") ? (
+            <Field label={needsNew("alternatePhone") ? "Alternate Mobile Number" : "Alternate Mobile Number (Optional)"} required={needsNew("alternatePhone")} error={errors.alternatePhone}>
+              <TextInput {...inputProps("alternatePhone")} maxLength={10} keyboardType="phone-pad" placeholder="10 digit number" />
+            </Field>
+          ) : null}
+
           {/* Address */}
           <Field label="Address" required error={errors.address}>
             <TextInput
@@ -356,20 +410,43 @@ export default function SignupStep1() {
             <TextInput {...inputProps("vehicleNumber")} maxLength={10} autoCapitalize="characters" placeholder="e.g., MH12AB1234" />
           </Field>
 
+          {/* Insurance */}
+          {shows("insuranceCompany") ? (
+            <Field label="Insurance Company Name" required={needsNew("insuranceCompany")} error={errors.insuranceCompany}>
+              <TextInput {...inputProps("insuranceCompany")} maxLength={100} autoCapitalize="words" placeholder="e.g., ICICI Lombard" />
+            </Field>
+          ) : null}
+          {shows("insurancePolicyNumber") ? (
+            <Field label="Insurance Policy Number" required={needsNew("insurancePolicyNumber")} error={errors.insurancePolicyNumber}>
+              <TextInput {...inputProps("insurancePolicyNumber")} maxLength={60} autoCapitalize="characters" autoCorrect={false} placeholder="Policy number" />
+            </Field>
+          ) : null}
+          {shows("insuranceExpiry") ? (
+            <Field label="Insurance Expiry Date" required={needsNew("insuranceExpiry")} error={errors.insuranceExpiry}>
+              <TextInput {...inputProps("insuranceExpiry")} maxLength={10} keyboardType="number-pad" placeholder="DD/MM/YYYY" />
+            </Field>
+          ) : null}
+
           {/* Driving License Number */}
-          <Field label="Driving License Number" required error={errors.drivingLicenseNumber}>
+          {shows("drivingLicenseNumber") ? (
+          <Field label="Driving License Number" required={needs("drivingLicenseNumber")} error={errors.drivingLicenseNumber}>
             <TextInput {...inputProps("drivingLicenseNumber")} maxLength={15} autoCapitalize="characters" placeholder="e.g., MH1220110012345" />
           </Field>
+          ) : null}
 
           {/* PAN Number */}
-          <Field label="PAN Number" required error={errors.panNumber}>
+          {shows("panNumber") ? (
+          <Field label="PAN Number" required={needs("panNumber")} error={errors.panNumber}>
             <TextInput {...inputProps("panNumber")} maxLength={10} autoCapitalize="characters" placeholder="ABCDE1234F" />
           </Field>
+          ) : null}
 
           {/* Aadhar Number */}
-          <Field label="Aadhar Number" required error={errors.aadharNumber}>
+          {shows("aadhaarNumber") ? (
+          <Field label="Aadhar Number" required={needs("aadhaarNumber")} error={errors.aadharNumber}>
             <TextInput {...inputProps("aadharNumber")} maxLength={12} keyboardType="number-pad" placeholder="123456789012" />
           </Field>
+          ) : null}
 
           {/* Referral Code (optional) - hidden when admin turns off Delivery Refer & Earn */}
           {referEarnVisible ? (

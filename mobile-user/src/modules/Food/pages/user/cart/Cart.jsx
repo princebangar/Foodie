@@ -15,6 +15,8 @@ import { Button } from '@food/components/ui/button';
 import { useCart } from '@food/context/CartContext';
 import { useProfile } from '@food/context/ProfileContext';
 import { useOrders } from '@food/context/OrdersContext';
+import { useAppConfig } from '@/lib/appConfig';
+import CartExtras from '@food/components/user/CartExtras';
 import { useLocation as useUserLocation } from '@food/hooks/useLocation';
 import { useZone } from '@food/hooks/useZone';
 import { useLocationSelector } from '@food/components/user/UserLayout';
@@ -608,6 +610,10 @@ export default function Cart() {
   const [restaurantData, setRestaurantData] = useState(null)
   const [loadingRestaurant, setLoadingRestaurant] = useState(false)
   const [pricing, setPricing] = useState(null)
+  // Tip and Feeding India donation: added to the total here, checked and added again by the server on the order
+  const userCms = useAppConfig("user_app_cms")
+  const [tip, setTip] = useState(0)
+  const [donation, setDonation] = useState(0)
   const [loadingPricing, setLoadingPricing] = useState(false)
 
   // Use backend pricing if available, otherwise fallback to item sums
@@ -1604,8 +1610,11 @@ export default function Cart() {
   const diamondOffer = pricing?.diamondOffer || null
   const couponDiscount = Math.max(0, discount - Number(diamondSavings?.discount || 0))
   const totalBeforeDiscount = subtotal + deliveryFee + platformFee + packagingFee + gstCharges
-  const total = pricing?.total || (totalBeforeDiscount - discount)
-  const savings = pricing?.savings ?? Math.max(0, totalBeforeDiscount - total)
+  const orderTotal = pricing?.total || (totalBeforeDiscount - discount)
+  const savings = pricing?.savings ?? Math.max(0, totalBeforeDiscount - orderTotal)
+  const tipAmount = orderType === "takeaway" || !userCms || userCms.tipping?.enabled === false ? 0 : tip
+  const donationAmount = !userCms || userCms.feedingIndia?.enabled === false ? 0 : donation
+  const total = orderTotal + tipAmount + donationAmount
   
   // Platform compare-at savings removed — admin markup is charged via price/markupAmount.
   const platformPricingSavings = useMemo(() => {
@@ -2358,6 +2367,8 @@ export default function Cart() {
         zoneId: zoneId || undefined,
         scheduledAt: isScheduled ? new Date(`${scheduledDate}T${scheduledTime}:00`).toISOString() : undefined,
         orderType: orderType || "delivery",
+        tipAmount,
+        donationAmount,
       };
       // Log final order details (including paymentMethod for COD debugging)
       debugLog('?? FINAL: Sending order to backend with:', {
@@ -3312,6 +3323,15 @@ export default function Cart() {
               <ChevronRight size={20} color={colors.gray[400]} />
             </Link>
           )}
+          <CartExtras
+            cms={userCms}
+            isDelivery={orderType !== 'takeaway'}
+            tip={tip}
+            setTip={setTip}
+            donation={donation}
+            setDonation={setDonation}
+          />
+
           {/* Bill Details */}
           <View style={[s.card, { paddingVertical: sp(5) }]}>
             <Pressable onPress={() => setShowBillDetails(!showBillDetails)} style={s.billHead}>
@@ -3421,6 +3441,18 @@ export default function Cart() {
                     ) : (
                       <Text style={[s.billVal, { color: '#DC2626' }]}>{`-${RUPEE_SYMBOL}${couponDiscount.toFixed(2)}`}</Text>
                     )}
+                  </View>
+                )}
+                {tipAmount > 0 && (
+                  <View style={s.billRow}>
+                    <Text style={s.billKey}>Delivery partner tip</Text>
+                    <Text style={s.billVal}>{`${RUPEE_SYMBOL}${tipAmount.toFixed(2)}`}</Text>
+                  </View>
+                )}
+                {donationAmount > 0 && (
+                  <View style={s.billRow}>
+                    <Text style={s.billKey}>{userCms.feedingIndia?.title || 'Donation'}</Text>
+                    <Text style={s.billVal}>{`${RUPEE_SYMBOL}${donationAmount.toFixed(2)}`}</Text>
                   </View>
                 )}
                 {diamondSavings?.discount > 0 && (

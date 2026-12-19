@@ -108,6 +108,12 @@ export const adminSidebarMenu = [
       },
       {
         type: "link",
+        label: "Partner Offers & Charges",
+        path: "/admin/food/growth",
+        icon: "Receipt",
+      },
+      {
+        type: "link",
         label: "Combo Offers",
         path: "/admin/food/combo-offers",
         icon: "Package",
@@ -137,6 +143,12 @@ export const adminSidebarMenu = [
         label: "Customers",
         path: "/admin/food/customers",
         icon: "Users",
+      },
+      {
+        type: "link",
+        label: "Customer Segments",
+        path: "/admin/food/customer-segments",
+        icon: "Award",
       },
       {
         type: "link",
@@ -198,6 +210,7 @@ export const adminSidebarMenu = [
       { type: "link", label: "Transaction Report", path: "/admin/food/transaction-report", icon: "FileText" },
       { type: "link", label: "Order Report", path: "/admin/food/order-report/regular", icon: "FileText" },
       { type: "link", label: "Tax Report", path: "/admin/food/tax-report", icon: "Receipt" },
+      { type: "link", label: "Delivery Partner Report", path: "/admin/food/delivery-partner-report", icon: "Truck" },
       {
         type: "expandable",
         label: "Restaurant Report",
@@ -223,6 +236,7 @@ export const adminSidebarMenu = [
     type: "section",
     label: "BANNER SETTINGS",
     items: [
+      { type: "link", label: "Website Landing Page", path: "/admin/food/website-landing", icon: "Globe" },
       { type: "link", label: "Landing Page Management", path: "/admin/food/hero-banner-management", icon: "Image" },
       { type: "link", label: "All Login Pages", path: "/admin/food/login-pages", icon: "Image" },
     ],
@@ -243,6 +257,8 @@ export const adminSidebarMenu = [
       { type: "link", label: "Broadcast Notification", path: "/admin/food/broadcast-notification", icon: "Bell" },
       { type: "link", label: "Business Setup", path: "/admin/food/business-setup", icon: "Settings" },
       { type: "link", label: "Customization Settings", path: "/admin/food/customization-settings", icon: "Zap" },
+      { type: "link", label: "User App Settings", path: "/admin/food/user-app-settings", icon: "Settings" },
+      { type: "link", label: "Partner Onboarding & Rules", path: "/admin/food/partner-onboarding", icon: "UserCog" },
       { type: "link", label: "Archived Accounts", path: "/admin/food/archived-accounts", icon: "UserX" },
     ],
   },

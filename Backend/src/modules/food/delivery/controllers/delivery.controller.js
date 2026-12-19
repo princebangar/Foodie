@@ -165,7 +165,7 @@ export const getWalletController = async (req, res, next) => {
                     requestedTypeRaw === 'deposit'
                         ? new Set(['deposit'])
                         : requestedTypeRaw === 'deduction'
-                          ? new Set(['withdrawal', 'deposit'])
+                          ? new Set(['withdrawal', 'deposit', 'deduction'])
                           : new Set([requestedTypeRaw]);
 
                 wallet.transactions = (wallet.transactions || [])

@@ -33,7 +33,7 @@ const isRestaurantAuthLike = (p) =>
   p.includes('/onboarding') ||
   p.includes('/pending-verification');
 const isPublicLegalPath = (p) =>
-  p.includes('/privacy') || p.includes('/terms') || p.includes('/help-content') || p.includes('/help/content') || p.includes('/help-centre/support');
+  p.includes('/privacy') || p.includes('/terms') || p.includes('/cancellation-policy') || p.includes('/help-content') || p.includes('/help/content') || p.includes('/help-centre/support');
 
 function useRestaurantSession(pathname) {
   const read = () => {

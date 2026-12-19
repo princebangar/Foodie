@@ -1,3 +1,4 @@
+import { listPartnerCharges, sumPartnerCharges } from '../../growth/growth.service.js';
 import mongoose from 'mongoose';
 import { FoodOrder } from '../../orders/models/order.model.js';
 import { FoodTransaction } from '../../orders/models/foodTransaction.model.js';
@@ -59,7 +60,7 @@ function orderMoney(order = {}, tx = {}) {
     return {
         food: round(food),
         commission: round(commission),
-        earning: round(Math.max(0, food + packaging - commission)),
+        earning: round(Math.max(0, food + packaging - commission - (Number(p.restaurantOfferShare) || 0))),
         customerPaid: round(p.total ?? tx?.amounts?.totalCustomerPaid ?? 0),
         tax: round(p.tax ?? 0),
     };
@@ -171,13 +172,20 @@ export async function getRestaurantFinance(restaurantId, query = {}) {
         { $group: { _id: null, total: { $sum: '$amount' } } }
     ]);
     const totalEffectiveWithdrawals = Number(effectiveWithdrawalsAgg?.[0]?.total || 0);
-    const availableBalance = Math.max(0, globalEstimatedPayout - totalEffectiveWithdrawals);
+    // Cancellation charges, food-quality deductions and promotion plans
+    const [totalCharges, charges] = await Promise.all([
+        sumPartnerCharges('RESTAURANT', restaurantId),
+        listPartnerCharges('RESTAURANT', restaurantId, 30)
+    ]);
+    const availableBalance = Math.max(0, globalEstimatedPayout - totalEffectiveWithdrawals - totalCharges);
 
     const currentCycle = {
         start: { ...nowWindow.startMeta },
         end: { ...nowWindow.endMeta },
         totalEarnings: currentCycleEstimatedPayout, // We still show current cycle earnings label
         totalWithdrawn: totalEffectiveWithdrawals,
+        totalCharges,
+        charges,
         estimatedPayout: availableBalance, // This is what UI shows as "Estimated Payout" (Available Balance)
         totalOrders: currentCycleOrders.length,
         payoutDate: null,

@@ -42,6 +42,7 @@ export const upsertAdminPageController = async (req, res, next) => {
             'terms', 'terms_user', 'terms_restaurant', 'terms_delivery',
             'privacy', 'privacy_user', 'privacy_restaurant', 'privacy_delivery',
             'refund', 'shipping', 'cancellation',
+            'refund_restaurant', 'refund_delivery', 'shipping_restaurant', 'shipping_delivery', 'cancellation_restaurant', 'cancellation_delivery',
             'support_user', 'support_restaurant', 'support_delivery'
         ];
         if (allowedLegalKeys.includes(key)) {

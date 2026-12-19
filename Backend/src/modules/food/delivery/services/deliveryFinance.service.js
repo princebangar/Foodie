@@ -1,3 +1,4 @@
+import { listPartnerCharges, sumPartnerCharges } from '../../growth/growth.service.js';
 import mongoose from 'mongoose';
 import { FoodOrder } from '../../orders/models/order.model.js';
 import { FoodTransaction } from '../../orders/models/foodTransaction.model.js';
@@ -103,12 +104,17 @@ export const getDeliveryPartnerWalletEnhanced = async (deliveryPartnerId) => {
     const totalWithdrawn = Number(withdrawalAgg?.[0]?.totalWithdrawn) || 0;
     const pendingWithdrawals = Number(withdrawalAgg?.[0]?.pendingWithdrawals) || 0;
 
+    const [totalCharges, charges] = await Promise.all([
+        sumPartnerCharges('DELIVERY_PARTNER', deliveryPartnerId),
+        listPartnerCharges('DELIVERY_PARTNER', deliveryPartnerId)
+    ]);
+
     const totalCashLimit = Number(cashLimitSettings.deliveryCashLimit) || 0;
     const deliveryWithdrawalLimit = Number(cashLimitSettings.deliveryWithdrawalLimit) || 100;
 
     // Pocket Balance = (Earnings + Bonus) - Total Withdrawn (approved) - Pending Withdrawals
     // Wait, usually pocket balance subtracts pending too so user knows how much is "left" to request.
-    const pocketBalance = Math.max(0, (totalEarned + totalBonus) - (totalWithdrawn + pendingWithdrawals));
+    const pocketBalance = Math.max(0, (totalEarned + totalBonus) - (totalWithdrawn + pendingWithdrawals) - totalCharges);
 
     // Most recent approved withdrawal for "Last Payout" on Pocket
     const lastApprovedWithdrawal = (withdrawalsList || []).find((w) => w.status === 'approved') || null;
@@ -150,6 +156,15 @@ export const getDeliveryPartnerWalletEnhanced = async (deliveryPartnerId) => {
             description: `Withdrawal Request - ${w.paymentMethod}`,
             payoutMethod: w.paymentMethod
         })),
+        ...charges.filter(c => c.status === 'applied').map(c => ({
+            id: c._id,
+            type: 'deduction',
+            amount: c.amount,
+            status: 'Completed',
+            date: c.createdAt,
+            description: c.note || 'Cancellation charge',
+            orderId: c.orderId || null
+        })),
         ...(depositList || []).map(d => ({
             id: d._id,
             type: 'deposit',
@@ -172,6 +187,7 @@ export const getDeliveryPartnerWalletEnhanced = async (deliveryPartnerId) => {
         lastPayout,
         totalEarned,
         totalBonus,
+        totalCharges,
         totalCashLimit,
         availableCashLimit: Math.max(0, totalCashLimit - cashInHand),
         pendingCashSubmission,

@@ -10,6 +10,12 @@ const foodHeroBannerSchema = new mongoose.Schema(
             type: String,
             required: true
         },
+        /** 'image' or 'video' (short video offers in the user app hero slider) */
+        mediaType: {
+            type: String,
+            enum: ['image', 'video'],
+            default: 'image'
+        },
         title: {
             type: String
         },

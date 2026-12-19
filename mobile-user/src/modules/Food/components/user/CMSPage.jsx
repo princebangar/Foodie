@@ -16,6 +16,7 @@ import AnimatedPage from "@food/components/user/AnimatedPage"
 import PolicyPageLoader from "@/shared/components/PolicyPageLoader"
 import { fetchPolicyPage, readPolicyPage } from "@/shared/utils/policyPages"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
+import PolicySections, { hasPolicyBody } from "@/shared/components/PolicySections"
 import { loadBusinessSettings, getCachedSettings } from "@food/utils/businessSettings"
 import { isModuleAuthenticated } from "@food/utils/auth"
 
@@ -27,6 +28,9 @@ const toPageData = (page, defaultTitle) => ({
   email: page?.email || "",
   mobile: page?.mobile || "",
   faq: page?.faq || "",
+  intro: page?.intro || "",
+  lastUpdated: page?.lastUpdated || "",
+  extra: page?.extra || null,
 })
 
 const formatBusinessPhone = (phone) => {
@@ -73,6 +77,7 @@ export default function CMSPage({
 }) {
   const navigate = useNavigate()
   const appGoBack = useAppBackNavigation()
+  const policyScrollRef = useRef(null)
   const t = useTheme()
   const s = useStyles()
   const { width } = useWindowDimensions()
@@ -266,7 +271,7 @@ export default function CMSPage({
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={s.scroll}>
+        <ScrollView ref={policyScrollRef} contentContainerStyle={s.scroll}>
           <FadeUp style={s.card}>
             {isSupport && (
               <View style={{ gap: 16, marginBottom: hasActualContent ? 40 : 0 }}>
@@ -291,7 +296,11 @@ export default function CMSPage({
               </Pressable>
             )}
 
-            {hasActualContent ? (
+            {!isSupport && hasPolicyBody(pageData) ? (
+
+              <PolicySections content={pageData.content} intro={pageData.intro} lastUpdated={pageData.lastUpdated} extra={pageData.extra} scrollRef={policyScrollRef} />
+
+            ) : hasActualContent ? (
               <RenderHTML
                 contentWidth={Math.max(0, width - 32 - 48)}
                 source={{ html: dropEmptyParagraphs(pageData.content) }}

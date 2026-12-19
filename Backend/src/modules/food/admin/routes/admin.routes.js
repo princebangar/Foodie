@@ -1,4 +1,9 @@
+import { adminGrowthRoutes } from '../../growth/growth.routes.js';
+import { listContactMessages, updateContactMessage, deleteContactMessage } from '../controllers/contactMessage.controller.js';
 import express from 'express';
+import * as deliveryReportController from '../controllers/deliveryReport.controller.js';
+import * as customerSegmentsController from '../controllers/customerSegments.controller.js';
+import * as appConfigController from '../controllers/appConfig.controller.js';
 import { AuthError } from '../../../../core/auth/errors.js';
 import * as adminController from '../controllers/admin.controller.js';
 import * as foodApprovalController from '../controllers/foodApproval.controller.js';
@@ -62,6 +67,9 @@ router.get('/notifications/recipients-search', notificationBroadcastController.s
 router.delete('/notifications/broadcast/:id', notificationBroadcastController.deleteBroadcastNotificationController);
 
 // ----- Customers -----
+router.get('/reports/delivery-partners', deliveryReportController.getDeliveryPartnerReportController);
+router.get('/customer-segments', customerSegmentsController.listCustomerSegmentController);
+router.post('/customer-segments/notify', customerSegmentsController.notifyCustomerSegmentController);
 router.get('/customers', adminController.getCustomers);
 router.get('/customers/:id', adminController.getCustomerById);
 router.patch('/customers/:id/status', adminController.updateCustomerStatus);
@@ -316,6 +324,17 @@ router.get('/notifications/fssai-expired', adminController.getExpiredFssaiNotifi
 router.get('/customization-settings', systemConfigController.getCustomizationSettings);
 router.patch('/customization-settings', systemConfigController.updateCustomizationSettings);
 router.get('/customization-settings/takeaway-cod', systemConfigController.getTakeawayCodStatus);
+
+router.use('/growth', adminGrowthRoutes);
+
+// ----- Admin-editable JSON configs (landing CMS, app CMS, onboarding, partner rules) -----
+router.get('/app-config/contact-messages', listContactMessages);
+router.patch('/app-config/contact-messages/:id', updateContactMessage);
+router.delete('/app-config/contact-messages/:id', deleteContactMessage);
+router.post('/app-config/upload', upload.single('file'), appConfigController.uploadAppConfigMediaController);
+router.get('/app-config/:key/defaults', appConfigController.getAdminAppConfigDefaultsController);
+router.get('/app-config/:key', appConfigController.getAdminAppConfigController);
+router.put('/app-config/:key', appConfigController.saveAdminAppConfigController);
 
 // ----- Restaurant Settings -----
 router.get('/restaurant-settings', systemConfigController.getRestaurantSettings);

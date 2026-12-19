@@ -78,6 +78,11 @@ const pricingSchema = new mongoose.Schema(
             ),
             default: undefined
         },
+        /** Tip for the delivery partner and Feeding India donation; both are part of `total`. */
+        tip: { type: Number, default: 0, min: 0 },
+        donation: { type: Number, default: 0, min: 0 },
+        /** The part of `discount` the restaurant gives itself (its own approved offer). */
+        restaurantOfferShare: { type: Number, default: 0, min: 0 },
         total: { type: Number, required: true, min: 0 },
         currency: { type: String, default: 'INR' },
         couponCode: { type: String, default: null, trim: true, uppercase: true }
@@ -334,6 +339,8 @@ const orderSchema = new mongoose.Schema(
         deliveryFleet: { type: String, default: 'standard', trim: true },
         scheduledAt: { type: Date, default: null },
         riderEarning: { type: Number, default: 0, min: 0 },
+        /** True once the customer's tip was added to riderEarning (on delivery). */
+        tipCredited: { type: Boolean, default: false },
         platformProfit: { type: Number, default: 0, min: 0 },
         /** Restaurant → customer distance the rider earning was calculated from. */
         distanceKm: { type: Number, default: null, min: 0 },
@@ -386,6 +393,12 @@ orderSchema.pre('save', async function (next) {
     // Synchronize camelCase alias to satisfy unique index 'orderId_1'
     if (this.order_id) {
         this.orderId = this.order_id;
+    }
+    // The whole tip goes to the delivery partner who completed the order, once
+    const tip = Number(this.pricing?.tip) || 0;
+    if (tip > 0 && !this.tipCredited && this.orderStatus === 'delivered' && this.dispatch?.deliveryPartnerId) {
+        this.riderEarning = (Number(this.riderEarning) || 0) + tip;
+        this.tipCredited = true;
     }
     // Auto-generate takeaway OTP for active states if missing
     if (this.orderType === 'takeaway' && ['preparing', 'ready_for_pickup'].includes(this.orderStatus)) {

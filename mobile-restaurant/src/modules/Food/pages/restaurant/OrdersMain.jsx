@@ -19,6 +19,8 @@
 //   click). The web's unused swipe-between-tabs handlers and the unused jsPDF receipt (handlePrint referenced an
 //   undefined variable and was never wired to a button) are not carried over.
 // - The web's error boundary is kept ("Reload Page" mounts the screen again instead of a page reload).
+import { useAppConfig } from '@/lib/appConfig';
+import { startVoiceSearch, stopVoiceSearch } from '@/lib/voice';
 import React, { Component, memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -50,6 +52,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  Mic,
   X,
 } from 'lucide-react-native';
 import { useNavigate } from '@/lib/router';
@@ -166,6 +169,8 @@ const transformOrderForList = (order) => {
     sortTimestamp: isTerminal ? new Date(getAllOrdersTimestamp(order)).getTime() : new Date(order.createdAt || Date.now()).getTime(),
     restaurantNote: order.restaurantNote || null,
     acceptedAt: order.acceptedAt || null,
+    // code the delivery partner must give at pickup (only sent while admin has it switched on)
+    pickupOtp: order.pickupOtp || null,
   };
 };
 
@@ -763,7 +768,7 @@ function TableBookings({ active = true }) {
 }
 
 // ------------------------------------------------------------------ All orders / Takeaway orders
-function useActiveOrdersList({ refreshToken, active, takeawayOnly, label }) {
+function useActiveOrdersList({ refreshToken, active, onlyType = null, label }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -781,7 +786,7 @@ function useActiveOrdersList({ refreshToken, active, takeawayOnly, label }) {
 
         if (response.data?.success && response.data.data?.orders) {
           const transformedOrders = response.data.data.orders
-            .filter((o) => !takeawayOnly || String(o.orderType || '').toLowerCase() === 'takeaway')
+            .filter((o) => !onlyType || (String(o.orderType || 'delivery').toLowerCase() === 'takeaway' ? 'takeaway' : 'delivery') === onlyType)
             .map(transformOrderForList)
             .filter(Boolean)
             .sort(sortListOrders);
@@ -820,7 +825,7 @@ function useActiveOrdersList({ refreshToken, active, takeawayOnly, label }) {
       clearInterval(countdownIntervalId);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [refreshToken, active, takeawayOnly, label]);
+  }, [refreshToken, active, onlyType, label]);
 
   const handleMarkReady = async ({ orderId, mongoId }) => {
     const orderKey = mongoId || orderId;
@@ -869,7 +874,7 @@ function renderActiveOrderCards(list, { onSelectOrder, onCancel, onVerifyTakeawa
 
 function AllOrders({ onSelectOrder, onCancel, onVerifyTakeaway, refreshToken = 0, active = true }) {
   const navigate = useNavigate();
-  const list = useActiveOrdersList({ refreshToken, active, takeawayOnly: false, label: 'all orders' });
+  const list = useActiveOrdersList({ refreshToken, active, label: 'all orders' });
 
   if (list.loading) return <ListLoading title="All orders" />;
 
@@ -900,24 +905,25 @@ function AllOrders({ onSelectOrder, onCancel, onVerifyTakeaway, refreshToken = 0
   );
 }
 
-// Takeaway Orders Component — same data as AllOrders but filtered to Takeaway type only
-function TakeawayOrders({ onSelectOrder, onCancel, onVerifyTakeaway, refreshToken = 0, active = true }) {
-  const list = useActiveOrdersList({ refreshToken, active, takeawayOnly: true, label: 'takeaway orders' });
+// Delivery / takeaway orders — same data as AllOrders, filtered to one type
+function OrdersOfType({ type, onSelectOrder, onCancel, onVerifyTakeaway, refreshToken = 0, active = true }) {
+  const title = type === 'takeaway' ? 'Takeaway orders' : 'Delivery orders';
+  const list = useActiveOrdersList({ refreshToken, active, onlyType: type, label: title });
 
-  if (list.loading) return <ListLoading title="Takeaway orders" />;
+  if (list.loading) return <ListLoading title={title} />;
 
   return (
     <View style={s.listWrap}>
       <SectionHeader
         title={
           <View style={s.rowGap2}>
-            <Text style={s.sectionTitle}>Takeaway orders</Text>
+            <Text style={s.sectionTitle}>{title}</Text>
             <Text style={s.xsGray}>({list.orders.length})</Text>
           </View>
         }
       />
       {list.orders.length === 0 ? (
-        <Text style={s.listEmpty}>No takeaway orders found</Text>
+        <Text style={s.listEmpty}>{`No ${title.toLowerCase()} found`}</Text>
       ) : (
         <View>{renderActiveOrderCards(list, { onSelectOrder, onCancel, onVerifyTakeaway })}</View>
       )}
@@ -2020,7 +2026,36 @@ function OrdersMainInner() {
   };
 
   // Handle takeaway verification modal opening
-  const handleVerifyTakeawayClick = (order) => {
+  const [listening, setListening] = useState(false);
+  const handleVoiceSearch = async () => {
+    if (listening) {
+      stopVoiceSearch();
+      return;
+    }
+    setListening(true);
+    try {
+      const text = await startVoiceSearch({ onPartial: (p) => p && setSearchQuery(p) });
+      if (text) setSearchQuery(text);
+    } catch (error) {
+      toast.error(error?.message || 'Voice search is not available on this phone');
+    } finally {
+      setListening(false);
+    }
+  };
+
+  const takeawayOtpOff = useAppConfig('partner_rules')?.otp?.takeawayPickupOtp === false;
+  const handleVerifyTakeawayClick = async (order) => {
+    // Admin switched the customer's takeaway OTP off: complete without asking for it
+    if (takeawayOtpOff) {
+      try {
+        await restaurantAPI.completeTakeawayOrder(order.mongoId || order.orderId, '0000');
+        toast.success('Order completed');
+        requestOrdersRefresh();
+      } catch (error) {
+        toast.error(error.response?.data?.message || 'Could not complete the order');
+      }
+      return;
+    }
     setVerifyingOrder(order);
     setTakeawayOtpInput('');
     setShowVerifyTakeawayPopup(true);
@@ -2151,9 +2186,12 @@ function OrdersMainInner() {
         return <CompletedOrders onSelectOrder={handleSelectOrder} refreshToken={listRefreshToken} />;
       case 'table-booking':
         return <TableBookings active={tabActive} />;
+      case 'delivery-orders':
       case 'takeaway-orders':
         return (
-          <TakeawayOrders
+          <OrdersOfType
+            key={activeFilter}
+            type={activeFilter === 'takeaway-orders' ? 'takeaway' : 'delivery'}
             onSelectOrder={handleSelectOrder}
             onCancel={handleCancelClick}
             onVerifyTakeaway={handleVerifyTakeawayClick}
@@ -2184,6 +2222,7 @@ function OrdersMainInner() {
       activeFilter === 'ready' ||
       activeFilter === 'out-for-delivery' ||
       activeFilter === 'table-booking' ||
+      activeFilter === 'delivery-orders' ||
       activeFilter === 'takeaway-orders');
 
   return (
@@ -2211,7 +2250,7 @@ function OrdersMainInner() {
               onChangeText={setSearchQuery}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
-              placeholder="Search by order ID or dish name"
+              placeholder={listening ? 'Listening...' : 'Search by order ID or dish name'}
               placeholderTextColor={colors.slate[400]}
               returnKeyType="search"
               style={[s.searchInput, searchFocused && { borderColor: alpha('#B80B3D', 0.2) }]}
@@ -2220,7 +2259,13 @@ function OrdersMainInner() {
               <Pressable onPress={() => setSearchQuery('')} style={s.searchClear} hitSlop={8}>
                 <X size={16} color={colors.slate[400]} />
               </Pressable>
-            ) : null}
+            ) : (
+              <Pressable onPress={handleVoiceSearch} style={s.searchClear} hitSlop={8} accessibilityLabel="Voice search">
+                <View style={[s.micRound, listening && { backgroundColor: BRAND }]}>
+                  <Mic size={16} color={listening ? colors.white : BRAND} />
+                </View>
+              </Pressable>
+            )}
           </View>
         </View>
 
@@ -2342,7 +2387,14 @@ function OrdersMainInner() {
         ) : null}
 
         {showsTopButtons ? (
-          <View style={s.topButtons}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.topButtons}>
+            <PillButton
+              active={activeFilter === 'delivery-orders'}
+              onPress={() => setActiveFilter(activeFilter === 'delivery-orders' ? 'all' : 'delivery-orders')}
+              label="Delivery Orders"
+              badge={0}
+              dotColor={colors.emerald[500]}
+            />
             {/* Takeaway Orders button — count hidden on 'all' tab */}
             <PillButton
               active={activeFilter === 'takeaway-orders'}
@@ -2361,7 +2413,7 @@ function OrdersMainInner() {
               badgeStyle={{ bg: colors.red[100], fg: BRAND }}
               dotGradient
             />
-          </View>
+          </ScrollView>
         ) : null}
 
         <FadeIn key={`${activeFilter}:${pullTick}`} fromX={20} fromY={0}>
@@ -3225,6 +3277,7 @@ const OrderCard = memo(function OrderCard({
   onVerifyTakeaway,
   acceptedAt = null,
   adminStatusNote,
+  pickupOtp = null,
 }) {
   const normalizedStatus = String(status || '').toLowerCase();
   const normalizedType = String(type || '').toLowerCase();
@@ -3345,9 +3398,15 @@ const OrderCard = memo(function OrderCard({
 
           {restaurantNote ? (
             <View style={s.cardNote}>
-              <Text style={s.cardNoteText} numberOfLines={1}>
-                Note: {restaurantNote}
+              <Text style={s.cardNoteText} numberOfLines={3}>
+                Customer request: {restaurantNote}
               </Text>
+            </View>
+          ) : null}
+
+          {pickupOtp ? (
+            <View style={s.collectCash}>
+              <Text style={s.collectCashText}>Pickup code for delivery partner: {pickupOtp}</Text>
             </View>
           ) : null}
 
@@ -3867,7 +3926,8 @@ const s = StyleSheet.create({
   diningIcon: { padding: sp(2), borderRadius: 9999, backgroundColor: colors.blue[100] },
   diningTitle: { fontSize: 16, lineHeight: 24, fontWeight: '700', color: colors.gray[900], flexShrink: 1 },
   underReview: { fontSize: 10, lineHeight: 14, fontWeight: '900', color: colors.blue[500], letterSpacing: 1 },
-  topButtons: { paddingVertical: sp(2), flexDirection: 'row', justifyContent: 'center', gap: sp(3), width: '100%' },
+  topButtons: { paddingVertical: sp(2), paddingHorizontal: sp(1), flexDirection: 'row', gap: sp(2) },
+  micRound: { width: 30, height: 30, borderRadius: 15, backgroundColor: alpha('#B80B3D', 0.08), alignItems: 'center', justifyContent: 'center' },
   pillBtn: { paddingVertical: sp(3), borderRadius: 9999, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray[200], alignItems: 'center', ...shadow.sm },
   pillText: { fontWeight: '700', fontSize: 14, lineHeight: 20 },
 

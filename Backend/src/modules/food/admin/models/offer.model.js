@@ -18,6 +18,11 @@ const foodOfferSchema = new mongoose.Schema(
         endDate: { type: Date },
         status: { type: String, enum: ['active', 'paused', 'inactive'], default: 'active', index: true },
         showInCart: { type: Boolean, default: true },
+        /** Set on a restaurant's own offer: what the restaurant gives, whatever % admin shows the customer. */
+        restaurantFunded: {
+            percent: { type: Number, default: null, min: 0, max: 100 },
+            maxDiscount: { type: Number, default: null, min: 0 }
+        },
         couponType: { type: String, enum: ['delivery', 'takeaway', 'all'], default: 'all', index: true }
     },
     { collection: 'food_offers', timestamps: true }

@@ -16,6 +16,7 @@ import { AlertCircle, ArrowLeft, Loader2, Upload } from 'lucide-react-native';
 import { toast } from '@/lib/toast';
 import { AppImage, KeyboardAwareScrollView, Screen, StatusBarSpacer, Text, TextInput } from '@/native/ui';
 import { colors, restaurantTheme, sp } from '@/theme';
+import { keepColors } from '@/theme/dark/darkMode';
 import useRestaurantBackNavigation from '@food/hooks/useRestaurantBackNavigation';
 import { restaurantAPI, uploadAPI } from '@food/api';
 import { ImageSourcePicker } from '@food/components/ImageSourcePicker';
@@ -378,7 +379,7 @@ const styles = StyleSheet.create({
   errorRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: sp(1) },
   errorText: { fontSize: 12, lineHeight: 16, color: restaurantTheme.brand },
   upiSection: { paddingTop: sp(2), borderTopWidth: 1, borderTopColor: colors.gray[200] },
-  qrImage: { width: 160, height: 160, borderWidth: 1, borderColor: colors.gray[200], borderRadius: 8, backgroundColor: colors.white },
+  qrImage: keepColors({ width: 160, height: 160, borderWidth: 1, borderColor: colors.gray[200], borderRadius: 8, backgroundColor: colors.white }),
   qrEmpty: { width: 160, height: 160, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.gray[300], borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   qrEmptyText: { fontSize: 12, lineHeight: 16, color: colors.gray[500] },
   uploadBtn: {

@@ -2232,6 +2232,7 @@ export const deliveryAPI = {
         latitude: location.lat,
         longitude: location.lng,
         billImageUrl: data.billImageUrl,
+        pickupOtp: data.pickupOtp || undefined,
       },
       {
         contextModule: "delivery",

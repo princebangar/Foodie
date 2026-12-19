@@ -1,3 +1,4 @@
+import PartnerDocuments from "@food/components/admin/PartnerDocuments"
 import { useState, useMemo, useEffect } from "react"
 import { Search, Filter, Eye, Check, X, Package, ArrowUpDown, FileText, FileSpreadsheet, Loader2, Download, ExternalLink, Calendar, MapPin, CreditCard, User, Mail, Phone, Bike, FileCheck } from "lucide-react"
 import { adminAPI } from "@food/api"
@@ -949,6 +950,8 @@ export default function JoinRequest() {
                     </div>
                   </div>
                 )}
+
+                <PartnerDocuments type="delivery" id={viewDetails._id} />
 
                 {/* Additional Info */}
                 <div className="grid grid-cols-2 gap-4">

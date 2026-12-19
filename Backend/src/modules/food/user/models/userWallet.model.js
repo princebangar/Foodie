@@ -23,6 +23,8 @@ const userWalletSchema = new mongoose.Schema(
         userId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true, index: true },
         balance: { type: Number, default: 0 },
         referralEarnings: { type: Number, default: 0 },
+        /** Rewards already sent to other customers (counts against admin's transfer limit). */
+        rewardsTransferred: { type: Number, default: 0 },
         transactions: { type: [walletTransactionSchema], default: [] }
     },
     { collection: 'food_user_wallets', timestamps: true }

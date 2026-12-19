@@ -5,6 +5,7 @@
 // Native: the page scrolls in a ScrollView (scroll memory = the kept-alive tab); Appearance writes 'appTheme' and
 // fires THEME_CHANGE_EVENT (the web toggled html.dark); popups are native Dialogs / Modals.
 import React, { useEffect, useRef, useState } from "react"
+import UserAvatar, { initialOf } from "@food/components/user/UserAvatar"
 import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { BlurView } from "expo-blur"
@@ -28,7 +29,11 @@ import {
   MapPin,
   Utensils,
   LifeBuoy,
+  Gift,
+  MessageSquare,
+  BadgePercent,
 } from "lucide-react-native"
+import { useAppConfig } from "@/lib/appConfig"
 import { Link, useLocation, useNavigate } from "@/lib/router"
 import { toast } from "@/lib/toast"
 import { AppImage, Dialog, Skeleton, Text } from "@/native/ui"
@@ -197,6 +202,8 @@ export default function Profile({ isTabActive = true }) {
     window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, { detail: { theme: appearance } }))
   }, [appearance])
 
+  const userCms = useAppConfig("user_app_cms")
+  const menu = userCms?.profile || {}
   const displayName = userProfile?.name || userProfile?.phone || "User"
   const hasValidEmail = userProfile?.email && userProfile.email.trim() !== "" && userProfile.email.includes("@")
 
@@ -325,7 +332,11 @@ export default function Profile({ isTabActive = true }) {
           <View style={[{ padding: 16, paddingVertical: 9 }, diamondCard && { paddingTop: 20, paddingBottom: 20 }]}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
               <View style={[s.avatar, diamondCard ? { borderWidth: 2, borderColor: alpha("#9EE6FF", 0.7) } : { borderWidth: 1, borderColor: t.dark ? colors.gray[800] : colors.gray[100] }]}>
-                <AppImage src={profileImageSrc || DEFAULT_AVATAR} fallback={DEFAULT_AVATAR} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityLabel={displayName} />
+                {profileImageSrc || !initialOf(displayName) ? (
+                  <AppImage src={profileImageSrc || DEFAULT_AVATAR} fallback={DEFAULT_AVATAR} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityLabel={displayName} />
+                ) : (
+                  <UserAvatar profile={{ name: displayName }} size={72} style={StyleSheet.absoluteFill} />
+                )}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[s.name, diamondCard ? { fontSize: 24, lineHeight: 30, color: colors.white } : null]}>{displayName}</Text>
@@ -370,6 +381,9 @@ export default function Profile({ isTabActive = true }) {
             }
           />
           <OptionRow icon={Tag} title="Your coupons" to="/user/profile/coupons" />
+          {menu.showGiftCards !== false && userCms?.giftCards?.enabled !== false && (
+            <OptionRow icon={Gift} title="Gift cards & rewards" subtitle="Buy, claim or transfer" to="/user/profile/gift-cards" />
+          )}
           <OptionRow icon={ShoppingCart} title="Your cart" to="/user/cart" />
           <OptionRow
             icon={MapPin}
@@ -398,15 +412,19 @@ export default function Profile({ isTabActive = true }) {
         </View>
 
         {/* Dining Section */}
-        <View style={{ marginBottom: 12 }}>
-          <SectionTitle>Dining Bookings</SectionTitle>
+        {menu.showDiningSection !== false && (
+        <View style={{ marginBottom: 12, gap: 8 }}>
+          <SectionTitle>Dining</SectionTitle>
           <OptionRow
             icon={Utensils}
-            title="Your reservations"
+            title="Your bookings"
             subtitle={<Text style={{ fontSize: 10, lineHeight: 14, color: colors.gray[500] }}>View table booking status</Text>}
             to="/user/profile/dining-bookings"
           />
+          <OptionRow icon={BadgePercent} title="My deals" to="/user/offers" />
+          <OptionRow icon={LifeBuoy} title="Dining help" to="/user/profile/support" />
         </View>
+        )}
 
         {/* Food Orders Section */}
         <View style={{ marginBottom: 12 }}>
@@ -419,6 +437,7 @@ export default function Profile({ isTabActive = true }) {
           <SectionTitle>More</SectionTitle>
           <View style={{ gap: 8 }}>
             <OptionRow icon={LifeBuoy} title="Help & Support" to="/user/profile/support" />
+            {menu.showSendFeedback !== false && <OptionRow icon={MessageSquare} title="Send feedback" to="/user/profile/feedback" />}
             <OptionRow icon={Info} title="About" to="/user/profile/about" />
             <OptionRow icon={AlertTriangle} title="Report a safety emergency" to="/user/profile/report-safety-emergency" />
             <OptionRow icon={SettingsIcon} title="Settings" to="/user/profile/settings" />

@@ -1,6 +1,7 @@
 ﻿import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { adminAPI } from "@food/api";
+import { adminAPI, getPublicAppConfig } from "@food/api";
+import { motion } from "framer-motion";
 import { setAuthData } from "@food/utils/auth";
 import { User, Lock, Loader2, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
@@ -103,6 +104,20 @@ export default function AdminLogin() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
+  // Admin > Website Landing Page > Admin login screen
+  const [floatingImages, setFloatingImages] = useState([]);
+  const [panelTitle, setPanelTitle] = useState("Admin Panel");
+  useEffect(() => {
+    let alive = true;
+    getPublicAppConfig("admin_login_cms")
+      .then((cfg) => {
+        if (!alive || !cfg) return;
+        setFloatingImages((cfg.images || []).filter((im) => im?.url));
+        if (cfg.title) setPanelTitle(cfg.title);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const submitting = useRef(false);
   const [isDesktop, setIsDesktop] = useState(true);
 
@@ -210,11 +225,46 @@ export default function AdminLogin() {
 
       {/* LEFT SECTION (54% desktop, hidden on mobile) */}
       <div className="hidden md:flex w-full md:w-[54%] h-[45vh] md:h-full bg-white relative items-center justify-center overflow-hidden shrink-0 z-0">
-        <img
-          src="/images/admin-login-bg.webp"
-          alt="Login Illustration"
-          className="w-full h-full object-contain scale-[0.86] md:-translate-x-10"
-        />
+        {floatingImages.length ? (
+          <div className="relative w-[78%] h-[78%] md:-translate-x-10">
+            {/* red blob + bubbles behind the floating food images */}
+            <div className="absolute inset-[8%] rounded-[42%_58%_55%_45%/48%_42%_58%_52%] bg-gradient-to-br from-[#E53935] to-[#9B0D0D] shadow-[0_30px_80px_rgba(183,28,28,0.35)]" />
+            <div className="absolute inset-[20%] rounded-[55%_45%_40%_60%/50%_60%_40%_50%] bg-white/10" />
+            {[["8%", "12%", 54], ["80%", "6%", 38], ["88%", "70%", 46], ["4%", "78%", 30], ["60%", "92%", 24]].map(([l, t, size], i) => (
+              <motion.span
+                key={i}
+                className="absolute rounded-full bg-[#E53935]/80"
+                style={{ left: l, top: t, width: size, height: size }}
+                animate={{ y: [0, -10, 0] }}
+                transition={{ duration: 3 + i, repeat: Infinity, ease: "easeInOut" }}
+              />
+            ))}
+            {floatingImages.slice(0, 3).map((im, i) => {
+              const spots = [
+                { left: "50%", top: "46%", w: "52%", x: "-50%", y: "-50%" },
+                { left: "6%", top: "10%", w: "34%", x: "0%", y: "0%" },
+                { left: "62%", top: "60%", w: "34%", x: "0%", y: "0%" },
+              ][i]
+              return (
+                <motion.img
+                  key={`${im.url}-${i}`}
+                  src={im.url}
+                  alt={im.label || "Foodie"}
+                  className="absolute object-contain drop-shadow-[0_25px_35px_rgba(0,0,0,0.35)] rounded-2xl"
+                  style={{ left: spots.left, top: spots.top, width: spots.w, translateX: spots.x, translateY: spots.y }}
+                  animate={{ y: [0, i % 2 ? 12 : -14, 0], rotate: [0, i % 2 ? -3 : 3, 0] }}
+                  transition={{ duration: 5 + i * 1.3, repeat: Infinity, ease: "easeInOut" }}
+                />
+              )
+            })}
+          </div>
+        ) : (
+          <img
+            src="/images/admin-login-bg.webp"
+            alt="Login Illustration"
+            className="w-full h-full object-contain scale-[0.86] md:-translate-x-10"
+          />
+        )}
       </div>
 
       {/* RIGHT SECTION CONTENT (46% desktop, full h-screen on mobile) */}
@@ -236,7 +286,7 @@ export default function AdminLogin() {
 
           {/* Heading */}
           <h1 className="premium-heading text-[16px] sm:text-[18px] md:text-[32px] mb-8 text-center uppercase whitespace-nowrap">
-            Admin Panel
+            {panelTitle}
           </h1>
 
           {/* Inputs */}

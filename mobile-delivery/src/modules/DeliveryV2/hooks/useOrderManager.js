@@ -7,6 +7,7 @@ import {
 import { deliveryAPI } from '@food/api';
 import { showUserFacingApiError } from '@/shared/utils/apiError';
 import { toast } from '@/lib/toast';
+import { readAppConfig } from '@/lib/appConfig';
 import { mapOrderLocations } from '@/modules/DeliveryV2/utils/orderMapping';
 
 export const useOrderManager = () => {
@@ -131,7 +132,7 @@ export const useOrderManager = () => {
     }
   };
 
-  const pickUpOrder = async (billImageUrl, orderLike) => {
+  const pickUpOrder = async (billImageUrl, orderLike, pickupOtp) => {
     const order = orderLike || getFocusedOrder();
     const orderId = resolveOrderId(order);
     if (!orderId) {
@@ -143,7 +144,7 @@ export const useOrderManager = () => {
         orderId,
         order?.displayOrderId || orderId,
         riderLocation || {},
-        { billImageUrl },
+        { billImageUrl, pickupOtp },
       );
 
       if (response?.data?.success) {
@@ -184,7 +185,9 @@ export const useOrderManager = () => {
       throw new Error('Missing order id');
     }
     try {
-      const alreadyVerified = !!order?.deliveryVerification?.dropOtp?.verified;
+      // Admin can switch the customer's handover code off: then there is nothing to verify
+      const otpOff = readAppConfig('partner_rules')?.otp?.customerDeliveryOtp === false;
+      const alreadyVerified = otpOff || !!order?.deliveryVerification?.dropOtp?.verified;
 
       if (!alreadyVerified) {
         // OTP not yet verified — verify first

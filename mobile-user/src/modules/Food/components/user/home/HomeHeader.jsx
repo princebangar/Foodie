@@ -13,6 +13,7 @@ import { useVoiceSearch } from "@food/hooks/useVoiceSearch";
 import { isModuleAuthenticated } from "@food/utils/auth";
 import { openLocationPromptIfNeeded } from "@food/components/user/LocationPrompt";
 import { AppImage, Text } from '@/native/ui';
+import UserAvatar from '@food/components/user/UserAvatar';
 import { alpha, colors, makeStyles, radius, shadow, sp } from '@/theme';
 
 // Images for banner - exactly as in FestBanner.jsx
@@ -176,8 +177,13 @@ function VegToggle({ vegMode, onToggle }) {
       }}
     >
       <RNAnimated.View
-        style={{ position: 'absolute', top: 1, width: 16, height: 16, borderRadius: 9999, backgroundColor: colors.white, ...shadow.md, transform: [{ translateX: x }] }}
-      />
+        style={{ position: 'absolute', top: 1, width: 16, height: 16, borderRadius: 9999, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow.md, transform: [{ translateX: x }] }}
+      >
+        {/* Zomato-style veg mark (green square + dot) on the knob */}
+        <RNAnimated.View style={{ width: 10, height: 10, borderWidth: 1.2, borderColor: vegMode ? '#1BA672' : colors.gray[400], borderRadius: 2, alignItems: 'center', justifyContent: 'center' }}>
+          <RNAnimated.View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: vegMode ? '#1BA672' : colors.gray[400] }} />
+        </RNAnimated.View>
+      </RNAnimated.View>
     </Pressable>
   );
 }
@@ -444,7 +450,7 @@ function FoodHomeHeader({
             }}
             style={({ pressed }) => [s.avatar, pressed && { transform: [{ scale: 0.95 }] }]}
           >
-            <AppImage src={userProfile?.profileImage || PROFILE_AVATAR} fallback={PROFILE_AVATAR} style={s.avatarImg} contentFit="cover" />
+            <UserAvatar profile={userProfile} style={s.avatarImg} fallback={PROFILE_AVATAR} size={36} />
           </Pressable>
         </View>
       </View>
@@ -470,7 +476,9 @@ function FoodHomeHeader({
               }}
               style={s.micBox}
             >
-              <Mic size={20} color={colors.gray[400]} />
+              <View style={s.micRound}>
+                <Mic size={17} color="#E23744" />
+              </View>
             </Pressable>
           </Pressable>
 
@@ -488,7 +496,8 @@ function FoodHomeHeader({
           />
 
           <View ref={vegModeToggleRef} collapsable={false} style={s.vegCol}>
-            <Text style={s.vegLabel}>Veg Mode</Text>
+            <Text style={s.vegLabel}>VEG</Text>
+            <Text style={[s.vegLabel, { marginTop: -2 }]}>MODE</Text>
             <VegToggle vegMode={vegMode} onToggle={() => handleVegModeChange?.(!vegMode)} />
           </View>
         </View>
@@ -665,7 +674,8 @@ const useStyles = makeStyles(() => ({
   placeholderBox: { flex: 1, overflow: 'hidden', height: 20 },
   placeholderAnim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center' },
   placeholderText: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: colors.gray[400] },
-  micBox: { flexDirection: 'row', alignItems: 'center', gap: sp(3), paddingLeft: sp(3), borderLeftWidth: 1, borderLeftColor: colors.gray[100], marginLeft: sp(1) },
+  micBox: { flexDirection: 'row', alignItems: 'center', marginLeft: sp(1) },
+  micRound: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FFF1F2', borderWidth: 1, borderColor: '#FFE4E6', alignItems: 'center', justifyContent: 'center', marginVertical: -6 },
   vegCol: { alignItems: 'center', gap: sp(1), flexShrink: 0 },
   vegLabel: {
     fontSize: 9,

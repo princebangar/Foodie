@@ -332,7 +332,8 @@ function UserLayoutContent() {
   const isAuthPage = normalizedPath.includes('auth/');
   const isPolicyPage = normalizedPath.includes('terms') || 
                        normalizedPath.includes('privacy') || 
-                       normalizedPath.includes('support');
+                       normalizedPath.includes('support') ||
+                       /\/profile\/(refund|shipping|cancellation)$/.test(normalizedPath);
 
   const shouldBlockOutOfZone = 
     hasValidCoordinates &&

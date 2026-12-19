@@ -1,336 +1,157 @@
 import { useState } from "react"
-import { Plus, Trash2, Settings, ChevronDown } from "lucide-react"
-const debugLog = (...args) => {}
-const debugWarn = (...args) => {}
-const debugError = (...args) => {}
+import { Loader2 } from "lucide-react"
+import {
+  Card, TextInput, TextArea, Toggle, Checkbox, ListEditor, Tabs, SaveBar, useAppConfigEditor, getIn,
+} from "@food/components/admin/cms/CmsFields"
 
-
-const defaultFields = [
-  "Restaurant Name", "Restaurant Logo", "Owner Last Name",
-  "Vat/Tax", "Cuisine", "Phone Number",
-  "Delivery Address", "Zone", "Email",
-  "Min Delivery Time", "Latitude & Longitude", "Password",
-  "Max Delivery Time", "Map Location",
-  "Restaurant Cover", "Owner First Name"
+/**
+ * Admin > Partner Onboarding & Rules (restaurant + delivery partner sign-up forms, OTP chain,
+ * packaging charges, cancellation policies, promotion plans, restaurant FAQ).
+ */
+const TABS = [
+  { id: "restaurant", label: "Restaurant onboarding", key: "restaurant_onboarding" },
+  { id: "delivery", label: "Delivery onboarding", key: "delivery_onboarding" },
+  { id: "rules", label: "OTP, packaging & cancellation", key: "partner_rules" },
+  { id: "promotions", label: "Promotion plans", key: "promotions_config" },
 ]
 
-const fieldTypes = ["Text", "Date", "File Upload", "Number", "Email", "Phone"]
-
-export default function JoinUsPageSetup() {
-  const [activeTab, setActiveTab] = useState("restaurant")
-  const [customFields, setCustomFields] = useState([
-    {
-      id: 1,
-      type: "Text",
-      title: "Enter Your Tin Number",
-      placeholder: "Enter TIN",
-      isRequired: true,
-      uploadMultiple: false,
-      fileFormats: { jpg: true, pdf: true, docs: true }
-    },
-    {
-      id: 2,
-      type: "Date",
-      title: "Date",
-      placeholder: "Enter Date",
-      isRequired: true,
-      uploadMultiple: false,
-      fileFormats: { jpg: false, pdf: false, docs: false }
-    },
-    {
-      id: 3,
-      type: "File Upload",
-      title: "License Document",
-      placeholder: "",
-      isRequired: true,
-      uploadMultiple: false,
-      fileFormats: { jpg: true, pdf: true, docs: true }
-    }
-  ])
-
-  const handleAddField = () => {
-    const newField = {
-      id: Date.now(),
-      type: "Text",
-      title: "",
-      placeholder: "",
-      isRequired: false,
-      uploadMultiple: false,
-      fileFormats: { jpg: false, pdf: false, docs: false }
-    }
-    setCustomFields([...customFields, newField])
-  }
-
-  const handleDeleteField = (id) => {
-    setCustomFields(customFields.filter(field => field.id !== id))
-  }
-
-  const handleFieldChange = (id, key, value) => {
-    setCustomFields(customFields.map(field =>
-      field.id === id ? { ...field, [key]: value } : field
-    ))
-  }
-
-  const handleFileFormatChange = (id, format) => {
-    setCustomFields(customFields.map(field =>
-      field.id === id
-        ? { ...field, fileFormats: { ...field.fileFormats, [format]: !field.fileFormats[format] } }
-        : field
-    ))
-  }
-
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    debugLog("Form submitted:", { activeTab, customFields })
-    alert("Join Request Form Setup saved successfully!")
-  }
-
-  const handleReset = () => {
-    setCustomFields([
-      {
-        id: 1,
-        type: "Text",
-        title: "Enter Your Tin Number",
-        placeholder: "Enter TIN",
-        isRequired: true,
-        uploadMultiple: false,
-        fileFormats: { jpg: true, pdf: true, docs: true }
-      },
-      {
-        id: 2,
-        type: "Date",
-        title: "Date",
-        placeholder: "Enter Date",
-        isRequired: true,
-        uploadMultiple: false,
-        fileFormats: { jpg: false, pdf: false, docs: false }
-      },
-      {
-        id: 3,
-        type: "File Upload",
-        title: "License Document",
-        placeholder: "",
-        isRequired: true,
-        uploadMultiple: false,
-        fileFormats: { jpg: true, pdf: true, docs: true }
-      }
-    ])
-  }
-
+function FieldsEditor({ fields, onChange }) {
   return (
-    <div className="p-2 lg:p-3 bg-slate-50 min-h-screen">
-      <div className="w-full mx-auto max-w-7xl">
-        {/* Page Title */}
-        <div className="mb-3">
-          <h1 className="text-lg font-bold text-slate-900">New Join Request Form Setup</h1>
-        </div>
-
-        {/* Tabs */}
-        <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-2 mb-3">
-          <div className="flex gap-2">
-            <button
-              onClick={() => setActiveTab("restaurant")}
-              className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors border-b-2 ${
-                activeTab === "restaurant"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Restaurant Registration Form
-            </button>
-            <button
-              onClick={() => setActiveTab("deliveryman")}
-              className={`px-4 py-2 rounded-lg text-xs font-medium transition-colors border-b-2 ${
-                activeTab === "deliveryman"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              DeliveryMan Registration Form
-            </button>
+    <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+      {Object.entries(fields || {}).map(([k, f]) => (
+        <div key={k} className="flex flex-col md:flex-row md:items-center gap-3 px-4 py-3">
+          <input
+            value={f.label || k}
+            onChange={(e) => onChange(k, { ...f, label: e.target.value })}
+            className="flex-1 border border-transparent hover:border-slate-200 focus:border-slate-300 rounded px-2 py-1 text-sm font-medium text-slate-800"
+          />
+          <div className="flex gap-5">
+            <Checkbox label="Show" checked={f.enabled} onChange={(x) => onChange(k, { ...f, enabled: x, required: x ? f.required : false })} />
+            <Checkbox label="Mandatory" checked={f.required} onChange={(x) => onChange(k, { ...f, required: x, enabled: x ? true : f.enabled })} />
           </div>
         </div>
-
-        <form onSubmit={handleSubmit}>
-          {/* Default Input Fields */}
-          <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-4 mb-3 relative">
-            <h2 className="text-sm font-semibold text-slate-900 mb-3">Default Input Fields</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              {defaultFields.map((field, index) => (
-                <div
-                  key={index}
-                  className="px-3 py-2 bg-slate-50 rounded-lg border border-slate-200"
-                >
-                  <span className="text-xs text-slate-700">{field}</span>
-                </div>
-              ))}
-            </div>
-            <Settings className="absolute top-4 right-4 w-4 h-4 text-slate-400" />
-          </div>
-
-          {/* Custom Input Fields */}
-          <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-4 mb-3">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold text-slate-900">Custom Input Fields</h2>
-              <button
-                type="button"
-                onClick={handleAddField}
-                className="px-3 py-1.5 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add New Field</span>
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              {customFields.map((field) => (
-                <div
-                  key={field.id}
-                  className="p-4 border border-slate-200 rounded-lg bg-slate-50"
-                >
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
-                    {/* Type Dropdown */}
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Type
-                      </label>
-                      <div className="relative">
-                        <select
-                          value={field.type}
-                          onChange={(e) => handleFieldChange(field.id, "type", e.target.value)}
-                          className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 appearance-none cursor-pointer"
-                        >
-                          {fieldTypes.map((type) => (
-                            <option key={type} value={type}>{type}</option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400 pointer-events-none" />
-                      </div>
-                    </div>
-
-                    {/* Input Field Title */}
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Input Field Title
-                      </label>
-                      <input
-                        type="text"
-                        value={field.title}
-                        onChange={(e) => handleFieldChange(field.id, "title", e.target.value)}
-                        placeholder="Enter field title"
-                        className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                      />
-                    </div>
-
-                    {/* Place Holder */}
-                    {field.type !== "File Upload" && (
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                          Place Holder
-                        </label>
-                        <input
-                          type="text"
-                          value={field.placeholder}
-                          onChange={(e) => handleFieldChange(field.id, "placeholder", e.target.value)}
-                          placeholder="Enter placeholder"
-                          className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* File Upload Specific Options */}
-                  {field.type === "File Upload" && (
-                    <div className="space-y-3 mb-3">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={field.uploadMultiple}
-                          onChange={(e) => handleFieldChange(field.id, "uploadMultiple", e.target.checked)}
-                          className="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500"
-                        />
-                        <label className="text-xs text-slate-700">Upload Multiple Files</label>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-2">
-                          File Format
-                        </label>
-                        <div className="flex flex-wrap gap-3">
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={field.fileFormats.jpg}
-                              onChange={() => handleFileFormatChange(field.id, "jpg")}
-                              className="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500"
-                            />
-                            <label className="text-xs text-slate-700">JPG JPEG or PNG</label>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={field.fileFormats.pdf}
-                              onChange={() => handleFileFormatChange(field.id, "pdf")}
-                              className="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500"
-                            />
-                            <label className="text-xs text-slate-700">PDF</label>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={field.fileFormats.docs}
-                              onChange={() => handleFileFormatChange(field.id, "docs")}
-                              className="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500"
-                            />
-                            <label className="text-xs text-slate-700">DOCS</label>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Is Required and Delete */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={field.isRequired}
-                        onChange={(e) => handleFieldChange(field.id, "isRequired", e.target.checked)}
-                        className="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500"
-                      />
-                      <label className="text-xs text-slate-700">Is Required ?</label>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteField(field.id)}
-                      className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={handleReset}
-              className="px-4 py-2 text-xs font-medium bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors"
-            >
-              Reset
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 text-xs font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              Submit
-            </button>
-          </div>
-        </form>
-      </div>
+      ))}
     </div>
   )
 }
 
+function PointsEditor({ value, onChange }) {
+  return (
+    <TextArea
+      label="Policy points (one per line, shown in the partner app)"
+      rows={6}
+      value={(value || []).join("\n")}
+      onChange={(x) => onChange(x.split("\n").map((l) => l.trim()).filter(Boolean))}
+    />
+  )
+}
+
+export default function JoinUsPageSetup() {
+  const [tab, setTab] = useState("restaurant")
+  const restaurant = useAppConfigEditor("restaurant_onboarding")
+  const delivery = useAppConfigEditor("delivery_onboarding")
+  const rules = useAppConfigEditor("partner_rules")
+  const promos = useAppConfigEditor("promotions_config")
+  const editor = { restaurant, delivery, rules, promotions: promos }[tab]
+  const { data, set } = editor
+  const v = (p) => getIn(data, p)
+
+  return (
+    <div className="p-4 lg:p-6 bg-slate-50 min-h-screen space-y-5">
+      <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Partner Onboarding & Rules</h1>
+          <p className="text-sm text-slate-500">Control what restaurants and delivery partners fill in while joining, and the rules shown in their apps.</p>
+        </div>
+        <SaveBar onSave={editor.save} saving={editor.saving} dirty={editor.dirty} onReset={editor.resetDefaults} />
+      </div>
+      <Tabs tabs={TABS} active={tab} onChange={setTab} />
+
+      {editor.loading || !data ? (
+        <div className="py-24 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>
+      ) : (
+        <>
+          {tab === "restaurant" && (
+            <>
+              <Card title="Form fields" subtitle="Step 1: address + live GPS. Step 2: photos, cuisine, dine-in / takeaway. Step 3: owner Aadhaar, PAN, bank proof.">
+                <FieldsEditor fields={v("fields")} onChange={(k, f) => set(`fields.${k}`, f)} />
+              </Card>
+              <Card title="Cuisines" subtitle="List the restaurant can choose from in Step 2.">
+                <div className="grid md:grid-cols-2 gap-4">
+                  <TextInput type="number" label="Max cuisines a restaurant can pick" value={v("maxCuisines")} onChange={(x) => set("maxCuisines", x)} />
+                  <TextInput type="number" label="Max other restaurant photos" value={v("maxOtherPhotos")} onChange={(x) => set("maxOtherPhotos", x)} />
+                </div>
+                <TextArea
+                  label="Cuisines (one per line)"
+                  rows={10}
+                  value={(v("cuisines") || []).join("\n")}
+                  onChange={(x) => set("cuisines", x.split("\n").map((l) => l.trim()).filter(Boolean))}
+                />
+              </Card>
+            </>
+          )}
+
+          {tab === "delivery" && (
+            <Card title="Delivery partner form fields" subtitle="Alternate number, documents and insurance. Tick Mandatory to make a field required.">
+              <FieldsEditor fields={v("fields")} onChange={(k, f) => set(`fields.${k}`, f)} />
+            </Card>
+          )}
+
+          {tab === "rules" && (
+            <>
+              <Card title="Internal OTP chain" subtitle="Restaurant hands food only after the right OTP; delivery completes only with the customer's OTP.">
+                <Toggle label="Takeaway: customer shows OTP to the restaurant" checked={v("otp.takeawayPickupOtp")} onChange={(x) => set("otp.takeawayPickupOtp", x)} />
+                <Toggle label="Pickup: restaurant shows a code, the delivery partner must enter it to pick up" hint="Switch on only after partners have the new app version: older delivery apps cannot enter the code." checked={v("otp.riderPickupOtp")} onChange={(x) => set("otp.riderPickupOtp", x)} />
+                <Toggle label="Delivery: customer gives OTP to the delivery partner" checked={v("otp.customerDeliveryOtp")} onChange={(x) => set("otp.customerDeliveryOtp", x)} />
+              </Card>
+              <Card title="Packaging charges">
+                <Toggle label="Allow restaurants to add packaging charges" checked={v("packagingCharges.enabled")} onChange={(x) => set("packagingCharges.enabled", x)} />
+                <TextInput type="number" label="Maximum packaging charge per order (₹)" value={v("packagingCharges.maxAmount")} onChange={(x) => set("packagingCharges.maxAmount", x)} />
+              </Card>
+              <Card title="Restaurant cancellation policy">
+                <Toggle label="Show to restaurants" checked={v("restaurantCancellation.enabled")} onChange={(x) => set("restaurantCancellation.enabled", x)} />
+                <div className="grid md:grid-cols-4 gap-4">
+                  <TextInput type="number" label="Free window after accepting (min)" value={v("restaurantCancellation.freeWindowMinutes")} onChange={(x) => set("restaurantCancellation.freeWindowMinutes", x)} />
+                  <TextInput type="number" label="Charge (% of order)" value={v("restaurantCancellation.chargeValue")} onChange={(x) => set("restaurantCancellation.chargeValue", x)} />
+                  <TextInput type="number" label="Minimum charge (₹)" value={v("restaurantCancellation.minCharge")} onChange={(x) => set("restaurantCancellation.minCharge", x)} />
+                  <TextInput type="number" label="Bad food deduction (% of order)" value={v("restaurantCancellation.foodQualityDeductionPercent")} onChange={(x) => set("restaurantCancellation.foodQualityDeductionPercent", x)} />
+                </div>
+                <PointsEditor value={v("restaurantCancellation.points")} onChange={(x) => set("restaurantCancellation.points", x)} />
+              </Card>
+              <Card title="Delivery partner cancellation policy">
+                <Toggle label="Show to delivery partners" checked={v("deliveryCancellation.enabled")} onChange={(x) => set("deliveryCancellation.enabled", x)} />
+                <div className="grid md:grid-cols-2 gap-4">
+                  <TextInput type="number" label="Cancel after accepting (₹)" value={v("deliveryCancellation.chargeAmount")} onChange={(x) => set("deliveryCancellation.chargeAmount", x)} />
+                  <TextInput type="number" label="No-show charge (₹)" value={v("deliveryCancellation.noShowChargeAmount")} onChange={(x) => set("deliveryCancellation.noShowChargeAmount", x)} />
+                </div>
+                <PointsEditor value={v("deliveryCancellation.points")} onChange={(x) => set("deliveryCancellation.points", x)} />
+              </Card>
+            </>
+          )}
+
+          {tab === "promotions" && (
+            <Card title="Restaurant promotion plans" subtitle="Restaurants buy a plan to show first in the customer app (Best deals / top of list).">
+              <Toggle label="Promotions enabled" checked={v("enabled")} onChange={(x) => set("enabled", x)} />
+              <Toggle label="Restaurants can submit their own offers (admin approves and sets the % shown)" checked={v("offerRequestsEnabled")} onChange={(x) => set("offerRequestsEnabled", x)} />
+              <ListEditor
+                items={v("plans")}
+                onChange={(x) => set("plans", x)}
+                addLabel="Add plan"
+                newItem={() => ({ id: Math.random().toString(36).slice(2, 8), name: "", days: 1, price: 30, enabled: true })}
+                itemTitle={(p) => p?.name || "Plan"}
+                renderItem={(p, up) => (
+                  <div className="grid md:grid-cols-4 gap-3 items-end">
+                    <TextInput label="Name" value={p.name} onChange={(x) => up({ name: x })} />
+                    <TextInput type="number" label="Days" value={p.days} onChange={(x) => up({ days: x })} />
+                    <TextInput type="number" label="Price (₹)" value={p.price} onChange={(x) => up({ price: x })} />
+                    <Toggle label="Active" checked={p.enabled !== false} onChange={(x) => up({ enabled: x })} />
+                  </div>
+                )}
+              />
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

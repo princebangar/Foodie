@@ -9,7 +9,7 @@ import { API_ENDPOINTS } from "@food/api/config"
 
 // ---------------------------------------------------------------- page text cache
 
-const CACHE_PREFIX = "policy_page_v1:"
+const CACHE_PREFIX = "policy_page_v2:"
 const memory = new Map() // endpoint -> normalized page
 const inFlight = new Map() // endpoint -> Promise<normalized page | null>
 
@@ -32,6 +32,9 @@ export const normalizePolicyResponse = (response) => {
     email: source.email || "",
     mobile: source.mobile || "",
     faq: source.faq || "",
+    intro: source.intro || "",
+    lastUpdated: source.lastUpdated || "",
+    extra: source.extra || null,
   }
 }
 

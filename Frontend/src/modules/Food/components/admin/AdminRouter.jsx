@@ -133,6 +133,11 @@ const ReactSite = lazy(() => import("@food/pages/admin/system/ReactSite"));
 const CleanDatabase = lazy(() => import("@food/pages/admin/system/CleanDatabase"));
 const AddonActivation = lazy(() => import("@food/pages/admin/system/AddonActivation"));
 const LandingPageManagement = lazy(() => import("@food/pages/admin/system/LandingPageManagement"));
+const CustomerSegments = lazy(() => import("@food/pages/admin/CustomerSegments"));
+const DeliveryPartnerReport = lazy(() => import("@food/pages/admin/reports/DeliveryPartnerReport"));
+const UserAppSettings = lazy(() => import("@food/pages/admin/system/UserAppSettings"));
+const PartnerGrowth = lazy(() => import("@food/pages/admin/PartnerGrowth"));
+const LandingCms = lazy(() => import("@food/pages/admin/system/LandingCms"));
 const LoginPagesManagement = lazy(() => import("@food/pages/admin/system/LoginPagesManagement"));
 const DiningManagement = lazy(() => import("@food/pages/admin/system/DiningManagement"));
 const DiningList = lazy(() => import("@food/pages/admin/system/DiningList"));
@@ -224,6 +229,7 @@ export default function AdminRouter() {
             <Route path="campaigns/basic" element={<BasicCampaign />} />
             <Route path="campaigns/food" element={<FoodCampaign />} />
             <Route path="coupons" element={<Coupons />} />
+            <Route path="growth" element={<PartnerGrowth />} />
             <Route path="combo-offers" element={<ComboOffers />} />
             <Route path="bogo-offers" element={<BogoOffers />} />
             <Route path="cashback" element={<Cashback />} />
@@ -238,6 +244,8 @@ export default function AdminRouter() {
             <Route path="safety-emergency-reports" element={<SafetyEmergencyReports />} />
             
             <Route path="customers" element={<Customers />} />
+            <Route path="customer-segments" element={<CustomerSegments />} />
+            <Route path="delivery-partner-report" element={<DeliveryPartnerReport />} />
             <Route path="support-tickets" element={<SupportTickets />} />
             <Route path="wallet/add-fund" element={<AddFund />} />
             <Route path="wallet/bonus" element={<Bonus />} />
@@ -336,6 +344,9 @@ export default function AdminRouter() {
             <Route path="addon-activation" element={<AddonActivation />} />
             <Route path="hero-banner-management" element={<LandingPageManagement />} />
             <Route path="login-pages" element={<LoginPagesManagement />} />
+            <Route path="website-landing" element={<LandingCms />} />
+            <Route path="user-app-settings" element={<UserAppSettings />} />
+            <Route path="partner-onboarding" element={<JoinUsPageSetup />} />
             <Route path="dining-management" element={<DiningManagement />} />
             <Route path="dining-list" element={<DiningList />} />
             <Route path="dining-requests" element={<DiningRequests />} />

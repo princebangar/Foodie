@@ -102,6 +102,8 @@ const restaurantRegisterSchema = z.object({
     accountHolderName: z.string().optional(),
     accountType: z.string().optional(),
     isTakeawayEnabled: z.string().optional(),
+    isDineInEnabled: z.string().optional(),
+    ownerAadhaarNumber: z.string().regex(/^[0-9]{12}$/, 'Aadhaar number must be 12 digits').optional().or(z.literal('')),
     isTakeawayCodEnabled: z.string().optional(),
     fcmToken: z.string().optional().nullable(),
     platform: z.string().optional().nullable()

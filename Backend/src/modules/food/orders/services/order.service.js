@@ -672,6 +672,9 @@ export async function createOrder(userId, dto, options = {}) {
     platformFee: Number(priced.pricing?.platformFee ?? 0),
     discount: Number(priced.pricing?.discount ?? 0),
     bogoSavings: Number(priced.pricing?.bogoSavings ?? 0),
+    tip: Number(priced.pricing?.tip ?? 0),
+    donation: Number(priced.pricing?.donation ?? 0),
+    restaurantOfferShare: Number(priced.pricing?.restaurantOfferShare ?? 0),
     ...(priced.pricing?.diamondSavings?.total > 0 ? { diamondSavings: priced.pricing.diamondSavings } : {}),
     total: Number(priced.pricing?.total ?? 0),
     currency: String(priced.pricing?.currency || "INR"),
@@ -807,7 +810,8 @@ export async function createOrder(userId, dto, options = {}) {
                   (normalizedPricing.platformFee ?? 0) +
                   (normalizedPricing.markupTotal ?? 0) +
                   (normalizedPricing.restaurantCommission ?? 0) -
-                  (normalizedPricing.discount ?? 0) -
+                  (normalizedPricing.discount ?? 0) +
+                  (normalizedPricing.restaurantOfferShare ?? 0) -
                   (earningResolved.riderEarning ?? 0),
               );
             }
@@ -935,7 +939,8 @@ export async function createOrder(userId, dto, options = {}) {
       (Number.isFinite(normalizedPricing.platformFee) ? normalizedPricing.platformFee : 0) +
       (Number.isFinite(normalizedPricing.markupTotal) ? normalizedPricing.markupTotal : 0) +
       restaurantCommission -
-      (Number.isFinite(normalizedPricing.discount) ? normalizedPricing.discount : 0) -
+      (Number.isFinite(normalizedPricing.discount) ? normalizedPricing.discount : 0) +
+      normalizedPricing.restaurantOfferShare -
       riderEarning,
   );
 
@@ -1848,15 +1853,30 @@ export async function listOrdersRestaurant(restaurantId, query) {
  */
 export async function autoRejectExpiredRestaurantOrders() {
   const { resolveRestaurantSettings } = await import("../../admin/controllers/systemConfig.controller.js");
-  const { deliveryAcceptOrderTimeMinutes, takeawayAcceptOrderTimeMinutes } = await resolveRestaurantSettings();
+  const { deliveryAcceptOrderTimeMinutes, takeawayAcceptOrderTimeMinutes, diningAcceptOrderTimeMinutes } = await resolveRestaurantSettings();
   const now = Date.now();
+  let rejectedBookings = 0;
+  // Dine-in table reservations still 'pending' after the admin's dine-in accept time are rejected too.
+  if (Number(diningAcceptOrderTimeMinutes) > 0) {
+    try {
+      const { FoodDiningBooking } = await import("../../dining/models/diningBooking.model.js");
+      const cutoff = new Date(now - Number(diningAcceptOrderTimeMinutes) * 60 * 1000 - 5000);
+      const res = await FoodDiningBooking.updateMany(
+        { status: "pending", createdAt: { $lte: cutoff } },
+        { $set: { status: "rejected" } },
+      );
+      rejectedBookings = Number(res?.modifiedCount || 0);
+    } catch (err) {
+      logger.warn(`Dine-in auto-reject failed: ${err?.message || err}`);
+    }
+  }
   const windows = [
     { orderType: "delivery", minutes: deliveryAcceptOrderTimeMinutes },
     { orderType: "takeaway", minutes: takeawayAcceptOrderTimeMinutes },
   ].filter((w) => Number(w.minutes) > 0);
-  if (!windows.length) return 0;
+  if (!windows.length) return rejectedBookings;
 
-  let rejected = 0;
+  let rejected = rejectedBookings;
   for (const { orderType, minutes } of windows) {
     const cutoff = new Date(now - Number(minutes) * 60 * 1000 - 5000);
     const candidates = await FoodOrder.find({
@@ -1903,7 +1923,7 @@ export async function updateOrderStatusRestaurant(
   orderStatus,
   note = "",
   preparationTime = 0,
-  { onlyIfPending = false } = {}
+  { onlyIfPending = false, chargeLateCancel = false } = {}
 ) {
   const identity = buildOrderIdentityFilter(orderId);
   let order = await FoodOrder.findOne({
@@ -1962,6 +1982,12 @@ export async function updateOrderStatusRestaurant(
     note: note || ""
   });
   await order.save();
+
+  // The restaurant itself cancelled an order it had already accepted
+  if (chargeLateCancel && orderStatus === "cancelled_by_restaurant" && !onlyIfPending) {
+    const { chargeRestaurantLateCancel } = await import("../../growth/growth.service.js");
+    await chargeRestaurantLateCancel(order);
+  }
 
   // If takeaway and in an active status, emit the OTP to the user
   if (["preparing", "ready_for_pickup"].includes(orderStatus) && order.orderType === "takeaway" && order.deliveryOtp) {
@@ -2259,11 +2285,13 @@ export async function confirmPickupDelivery(
   orderId,
   deliveryPartnerId,
   billImageUrl,
+  pickupOtp,
 ) {
   return deliveryService.confirmPickupDelivery(
     orderId,
     deliveryPartnerId,
     billImageUrl,
+    pickupOtp,
   );
 }
 
@@ -2778,7 +2806,9 @@ export async function completeTakeawayOrderRestaurant(orderId, restaurantId, otp
   }
 
   const existingOtp = String(order.deliveryOtp || "").trim();
-  if (!isOtpMatch(existingOtp, otp)) {
+  const { getAppConfig } = await import("../../admin/services/appConfig.service.js");
+  const takeawayOtpOn = (await getAppConfig("partner_rules")).otp?.takeawayPickupOtp !== false;
+  if (takeawayOtpOn && !isOtpMatch(existingOtp, otp)) {
     throw new ValidationError("Invalid OTP");
   }
 
