@@ -2,6 +2,7 @@
 // See src/lib/locationDisclosure.js. Mounted once in the root layout.
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapPin, Navigation, Bike, PowerOff } from 'lucide-react-native';
 import { Text } from '@/native/ui';
@@ -47,6 +48,8 @@ export function LocationDisclosureHost() {
 
   return (
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => close(false)}>
+      {/* white page: dark icons (the home screen under it sets white icons for its blue header) */}
+      {open ? <StatusBar style="dark" /> : null}
       <View style={[styles.page, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 }]}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <View style={styles.iconWrap}>

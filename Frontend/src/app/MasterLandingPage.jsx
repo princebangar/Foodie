@@ -3,7 +3,7 @@ import { motion, MotionConfig } from "framer-motion"
 import Lenis from "lenis"
 import "lenis/dist/lenis.css"
 import { RestaurantOnboardingSection, DeliveryOnboardingSection, PatternDivider } from "./landing/PartnerOnboardingSections"
-import useLandingCms from "./landing/useLandingCms"
+import useLandingCms, { isPreview } from "./landing/useLandingCms"
 import { FoundersSection, ContactSection, CmsFooterColumns } from "./landing/LandingCmsSections"
 import { LandingHeader, VisionSection, JourneySection, FaqSection } from "./landing/LandingExtraSections"
 import { landingSection } from "./landing/landingDefaults"
@@ -37,6 +37,10 @@ const FALLBACK_CMS = {
   },
 }
 
+// The admin editor shows this page in a frame next to the form: its endless animations, video and smooth scrolling
+// kept the whole admin tab busy there. Visitors get everything as before.
+const IN_ADMIN_PREVIEW = isPreview()
+
 const APPLE_URL_DEFAULT = "https://apps.apple.com/in/app/foodie-food-delivery-takeaway/id6746978568"
 
 export default function MasterLandingPage() {
@@ -65,7 +69,7 @@ export default function MasterLandingPage() {
 
   // Smooth (inertia) scrolling for the landing page only; skipped for reduced-motion users
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined
+    if (IN_ADMIN_PREVIEW || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined
 
     const lenis = new Lenis({
       autoRaf: true,
@@ -96,7 +100,7 @@ export default function MasterLandingPage() {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={IN_ADMIN_PREVIEW ? "always" : "user"}>
     <div style={landingThemeVars(theme)} className="min-h-screen [&_section]:scroll-mt-16 bg-[#0B0B0B] text-white font-['Figtree',sans-serif] [&_:is(h1,h2,h3,h4)]:font-['Outfit',sans-serif] [&_:is(h1,h2,h3,h4)]:tracking-tight selection:bg-(--lp-primary)/30 overflow-x-hidden">
 
       <LandingHeader header={header} logo={logo} scrollToId={scrollToId} />
@@ -108,7 +112,7 @@ export default function MasterLandingPage() {
         ) : (
         <video
           key={hero.video || "default"}
-          autoPlay
+          autoPlay={!IN_ADMIN_PREVIEW}
           muted
           loop
           playsInline

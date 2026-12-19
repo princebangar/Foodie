@@ -72,7 +72,7 @@ export const TextInput = forwardRef(function TextInput({ style, placeholderTextC
       underlineColorAndroid="transparent"
       placeholder={placeholder}
       {...props}
-      style={[{ color: t.text, padding: 0 }, ...fontStyle(style, family)]}
+      style={[{ color: t.text, padding: 0, backgroundColor: 'transparent' }, ...fontStyle(style, family)]}
     />
   );
 });

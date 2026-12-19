@@ -11,7 +11,7 @@ import { resolveFont } from "@/theme/fonts"
 import { dropEmptyParagraphs } from "@/lib/cmsHtml"
 import { splitPolicySections, policyIconName } from "@/shared/utils/policySections"
 
-const RED = "#CB202D"
+const RED = "#B80B3D"
 const font = (w) => resolveFont(fonts.poppins, w)
 
 const BASE_STYLE = { color: "#4B5563" } // list bullets

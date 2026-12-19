@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Animated, Linking, Pressable, ScrollView, View, useWindowDimensions } from "react-native"
 import RenderHTML from "react-native-render-html"
-import { ArrowLeft, Lock, Mail, Phone, MessageSquare, Clock, ShieldCheck, MapPin, Ticket } from "lucide-react-native"
+import { ArrowLeft, ChevronDown, Lock, Mail, Phone, MessageSquare, Clock, ShieldCheck, MapPin, Ticket } from "lucide-react-native"
 import { router } from "expo-router"
 import { useNavigate } from "@/lib/router"
 import { Screen, Text } from "@/native/ui"
@@ -19,7 +19,7 @@ import PolicySections, { hasPolicyBody } from "@/shared/components/PolicySection
 import { loadBusinessSettings, getCachedSettings } from "@food/utils/businessSettings"
 import { isModuleAuthenticated } from "@food/utils/auth"
 
-const RED = "#CB202D"
+const RED = "#B80B3D"
 
 const toPageData = (page, defaultTitle) => ({
   title: page?.title || defaultTitle,
@@ -70,6 +70,8 @@ export default function CMSPage({
   goBack: externalGoBack,
   fallbackPath = "/food/user",
   topContent = null,
+  // FAQs only (the FAQs tile): just the questions as an accordion, no contact cards or page text
+  faqOnly = false,
 }) {
   const navigate = useNavigate()
   const appGoBack = useAppBackNavigation()
@@ -278,7 +280,7 @@ export default function CMSPage({
             <ArrowLeft size={24} color={t.dark ? colors.gray[200] : colors.gray[800]} />
           </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={s.title}>{pageData.title || defaultTitle}</Text>
+            <Text style={s.title}>{faqOnly ? defaultTitle : pageData.title || defaultTitle}</Text>
             <Text style={s.subtitle}>{moduleLabel}</Text>
           </View>
         </View>
@@ -286,7 +288,8 @@ export default function CMSPage({
         <ScrollView ref={policyScrollRef} contentContainerStyle={s.scroll}>
           <FadeUp style={s.card}>
             {topContent}
-            {isSupport && (
+            {faqOnly && <FaqAccordion faqs={faqsToRender} />}
+            {isSupport && !faqOnly && (
               <View style={{ marginBottom: hasActualContent ? 40 : 0 }}>
                 <Text style={s.sectionTitle}>Contact us</Text>
                 <View style={{ gap: 16 }}>
@@ -310,7 +313,7 @@ export default function CMSPage({
               </View>
             )}
 
-            {!isSupport && hasPolicyBody(pageData) ? (
+            {faqOnly ? null : !isSupport && hasPolicyBody(pageData) ? (
 
               <PolicySections content={pageData.content} intro={pageData.intro} lastUpdated={pageData.lastUpdated} extra={pageData.extra} scrollRef={policyScrollRef} />
 
@@ -323,7 +326,7 @@ export default function CMSPage({
                 renderersProps={{ a: { onPress: (_e, href) => href && Linking.openURL(href).catch(() => {}) } }}
               />
             ) : (
-              !isSupport && (
+              !isSupport && !topContent && (
                 <View style={s.empty}>
                   <Lock size={64} color={t.dark ? colors.gray[800] : colors.gray[100]} />
                   <Text style={s.emptyText}>No additional content available at the moment.</Text>
@@ -331,7 +334,7 @@ export default function CMSPage({
               )
             )}
 
-            {isSupport && (
+            {isSupport && !faqOnly && (
               <View style={[s.faqWrap, { marginTop: hasActualContent ? 48 : 0 }]}>
                 <Text style={[s.sectionTitle, { marginBottom: 32 }]}>Frequently Asked Questions</Text>
                 <View style={{ gap: 16 }}>
@@ -373,6 +376,31 @@ export default function CMSPage({
         </ScrollView>
       </AnimatedPage>
     </Screen>
+  )
+}
+
+/** FAQs as tap-to-open rows (the Kailo FAQ look); the first one starts open. */
+function FaqAccordion({ faqs }) {
+  const t = useTheme()
+  const [open, setOpen] = useState(0)
+  const line = t.dark ? colors.gray[800] : colors.gray[200]
+  return (
+    <View style={{ gap: 12 }}>
+      {faqs.map((faq, idx) => {
+        const isOpen = open === idx
+        return (
+          <View key={idx} style={{ borderWidth: 1, borderColor: isOpen ? alpha(RED, 0.35) : line, borderRadius: 16, overflow: "hidden", backgroundColor: t.dark ? colors.gray[900] : colors.white }}>
+            <Pressable onPress={() => setOpen(isOpen ? -1 : idx)} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16 }}>
+              <Text style={{ flex: 1, fontSize: 15, lineHeight: 21, fontWeight: "700", color: t.dark ? colors.white : colors.gray[900] }}>{faq.q}</Text>
+              <ChevronDown size={18} color={isOpen ? RED : colors.gray[400]} style={{ transform: [{ rotate: isOpen ? "180deg" : "0deg" }] }} />
+            </Pressable>
+            {isOpen && !!faq.a && (
+              <Text style={{ paddingHorizontal: 16, paddingBottom: 16, fontSize: 14, lineHeight: 21, color: t.dark ? colors.gray[400] : colors.gray[600] }}>{faq.a}</Text>
+            )}
+          </View>
+        )
+      })}
+    </View>
   )
 }
 

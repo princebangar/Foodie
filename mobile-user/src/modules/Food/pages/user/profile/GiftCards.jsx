@@ -11,7 +11,7 @@ import { alpha, colors, makeStyles, sp, useTheme } from '@/theme';
 import AnimatedPage from '@food/components/user/AnimatedPage';
 import { userAPI } from '@food/api';
 
-const RED = '#E23744';
+const RED = '#DC2626';
 const TABS = [
   { id: 'buy', label: 'Buy gift', icon: Gift },
   { id: 'claim', label: 'Claim gift', icon: Ticket },
@@ -70,7 +70,7 @@ export default function GiftCards() {
     }).catch(() => {});
 
   const Button = ({ title, onPress, disabled }) => (
-    <Pressable onPress={onPress} disabled={busy || disabled} style={({ pressed }) => [s.button, (busy || disabled) && { opacity: 0.5 }, pressed && { backgroundColor: '#CB202D' }]}>
+    <Pressable onPress={onPress} disabled={busy || disabled} style={({ pressed }) => [s.button, (busy || disabled) && { opacity: 0.5 }, pressed && { backgroundColor: '#B91C1C' }]}>
       {busy ? <ActivityIndicator color={colors.white} /> : <Text style={s.buttonText}>{title}</Text>}
     </Pressable>
   );

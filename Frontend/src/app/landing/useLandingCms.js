@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { startTransition, useEffect, useState } from "react"
 import { getPublicAppConfig } from "@food/api"
 import { setStoreLinks } from "./appLinks"
 
@@ -27,7 +27,7 @@ export const PREVIEW_MESSAGE = "foodie:landing-preview"
 export const PREVIEW_READY = "foodie:landing-preview-ready"
 
 /** Inside the admin editor's preview frame: unsaved changes arrive as messages from the same site. */
-const isPreview = () => window.parent !== window && new URLSearchParams(window.location.search).has("preview")
+export const isPreview = () => window.parent !== window && new URLSearchParams(window.location.search).has("preview")
 
 export default function useLandingCms() {
   const [cms, setCms] = useState(cached)
@@ -37,7 +37,8 @@ export default function useLandingCms() {
     const onMessage = (e) => {
       if (e.origin !== window.location.origin || e.source !== window.parent || e.data?.type !== PREVIEW_MESSAGE) return
       previewing = true
-      setCms(e.data.cms)
+      // low priority: the frame stays responsive (scrolling) while a big page re-renders
+      startTransition(() => setCms(e.data.cms))
     }
     loadLandingCms().then((d) => alive && !previewing && setCms(d))
     if (isPreview()) {

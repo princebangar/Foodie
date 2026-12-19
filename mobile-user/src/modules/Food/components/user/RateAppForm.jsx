@@ -10,7 +10,7 @@ import { colors, makeStyles, useTheme } from '@/theme';
 import { userAPI } from '@food/api';
 import { useAppConfig } from '@/lib/appConfig';
 
-const RED = '#E23744';
+const RED = '#DC2626';
 
 export default function RateAppForm({ onDone, placeholder = 'Tell us what you like or what we should improve' }) {
   const s = useStyles();

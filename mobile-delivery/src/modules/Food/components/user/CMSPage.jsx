@@ -19,7 +19,7 @@ import PolicySections, { hasPolicyBody } from "@/shared/components/PolicySection
 import { loadBusinessSettings, getCachedSettings } from "@food/utils/businessSettings"
 import { isModuleAuthenticated } from "@food/utils/auth"
 
-const RED = "#CB202D"
+const RED = "#15498B"
 
 const toPageData = (page, defaultTitle) => ({
   title: page?.title || defaultTitle,
@@ -323,7 +323,7 @@ export default function CMSPage({
                 renderersProps={{ a: { onPress: (_e, href) => href && Linking.openURL(href).catch(() => {}) } }}
               />
             ) : (
-              !isSupport && (
+              !isSupport && !topContent && (
                 <View style={s.empty}>
                   <Lock size={64} color={t.dark ? colors.gray[800] : colors.gray[100]} />
                   <Text style={s.emptyText}>No additional content available at the moment.</Text>

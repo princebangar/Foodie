@@ -34,7 +34,7 @@ export default function UserAppSettings() {
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
 
       {ed.loading || !data ? (
-        <div className="py-24 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>
+        <div className="py-24 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
       ) : (
         <>
           {tab === "login" && (

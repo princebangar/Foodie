@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocationNow, useNavigate } from '@/lib/router';
 import { announceTabSwitch, navigateAfterTabSwitch } from '@/lib/tabSwitch';
 import { Text } from '@/native/ui';
+import { isButtonNav } from '@/native/ui/useBottomNavSpace';
 import { alpha, restaurantTheme } from '@/theme';
 import useNotificationInbox from '@food/hooks/useNotificationInbox';
 import { useRestaurantNotifications } from '@food/hooks/useRestaurantNotifications';
@@ -25,11 +26,15 @@ import { resolveRestaurantLayer } from './restaurantTabPages';
 // bar: py-2 around buttons of py-2 + 18 px icon + gap-1 + 11 px label
 export const RESTAURANT_NAV_HEIGHT = 66;
 const NAV_BOTTOM = 12; // pb-[max(0.75rem, env(safe-area-inset-bottom))]
+// three-button navigation: closer to the button strip and slimmer (see native/ui/useBottomNavSpace)
+const navMetrics = (insetBottom) =>
+  isButtonNav(insetBottom) ? { height: 60, gap: 6, padY: 5 } : { height: RESTAURANT_NAV_HEIGHT, gap: NAV_BOTTOM, padY: 8 };
 
 /** Room a scrolling page needs at its end so its last card clears the bar (+ the Android navigation bar under it). */
 export function useRestaurantNavSpace(extra = 16) {
   const insets = useSafeAreaInsets();
-  return RESTAURANT_NAV_HEIGHT + NAV_BOTTOM + insets.bottom + extra;
+  const { height, gap } = navMetrics(insets.bottom);
+  return height + gap + insets.bottom + extra;
 }
 
 const getOrdersTabs = (basePath = '/food/restaurant') => [
@@ -69,6 +74,7 @@ function BottomNavOrders({ activeTabOverride }) {
   const { pathname } = useLocationNow();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { gap, padY } = navMetrics(insets.bottom);
   const basePath = '/food/restaurant';
 
   const { unreadCount } = useNotificationInbox('restaurant', { limit: 20, pollMs: 60 * 1000 });
@@ -106,13 +112,13 @@ function BottomNavOrders({ activeTabOverride }) {
   };
 
   return (
-    <View pointerEvents="box-none" style={[styles.wrap, { bottom: NAV_BOTTOM + insets.bottom }]}>
+    <View pointerEvents="box-none" style={[styles.wrap, { bottom: gap + insets.bottom }]}>
       <View style={[styles.barShadow, { width: Math.min(width - 16, 448) }]}>
         <LinearGradient
           colors={[restaurantTheme.brand, restaurantTheme.brandDark]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.bar}
+          style={[styles.bar, { paddingVertical: padY }]}
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;

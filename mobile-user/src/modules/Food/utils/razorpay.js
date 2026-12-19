@@ -94,7 +94,7 @@ export const initRazorpayPayment = async (options) => {
       },
       notes: options.notes || {},
       theme: {
-        color: '#E23744',
+        color: '#DC2626',
       },
       handler: function (response) {
         paymentCompleted = true;

@@ -58,7 +58,7 @@ export default function ContactMessages() {
                 setFilter(f.id)
                 setPage(1)
               }}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${filter === f.id ? "bg-emerald-700 border-emerald-700 text-white" : "border-slate-200 text-slate-600"}`}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${filter === f.id ? "bg-blue-600 border-blue-600 text-white" : "border-slate-200 text-slate-600"}`}
             >
               {f.label}
               {f.id === "new" && data?.unread ? ` (${data.unread})` : ""}
@@ -68,13 +68,13 @@ export default function ContactMessages() {
       }
     >
       {!data ? (
-        <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-orange-500" /></div>
+        <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></div>
       ) : !data.items?.length ? (
         <p className="py-12 text-center text-sm text-slate-500">No messages yet.</p>
       ) : (
         <div className="space-y-3">
           {data.items.map((m) => (
-            <div key={m._id} className={`rounded-xl border p-4 ${m.status === "new" ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200"}`}>
+            <div key={m._id} className={`rounded-xl border p-4 ${m.status === "new" ? "border-blue-200 bg-blue-50/40" : "border-slate-200"}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-bold text-slate-900">{m.name}</p>

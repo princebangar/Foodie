@@ -60,8 +60,12 @@ export default function LandingCms() {
   const sendDraft = useCallback(() => {
     if (draft) frameRef.current?.contentWindow?.postMessage({ type: PREVIEW_MESSAGE, cms: draft }, window.location.origin)
   }, [draft])
+  // sent 250 ms after typing stops: re-rendering the whole landing page in the frame on every key made typing lag
   useEffect(() => {
-    sendDraft()
+    const timer = setTimeout(sendDraft, 250)
+    return () => clearTimeout(timer)
+  }, [sendDraft])
+  useEffect(() => {
     const onReady = (e) => {
       if (e.origin === window.location.origin && e.source === frameRef.current?.contentWindow && e.data?.type === PREVIEW_READY) sendDraft()
     }
@@ -91,10 +95,10 @@ export default function LandingCms() {
           onReset={editor.resetDefaults}
           extra={
             <>
-              <a href="/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <a href="/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap">
                 <ExternalLink className="w-4 h-4" /> View site
               </a>
-              <button type="button" onClick={() => setShowPreview((s) => !s)} className="hidden xl:inline-flex px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700">
+              <button type="button" onClick={() => setShowPreview((s) => !s)} className="hidden xl:inline-flex px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap">
                 {showPreview ? "Hide preview" : "Show preview"}
               </button>
             </>
@@ -111,7 +115,7 @@ export default function LandingCms() {
           ) : tab === "appLogin" ? (
             <LoginPagesManagement />
           ) : editor.loading || !data ? (
-            <div className="py-24 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-orange-500" /></div>
+            <div className="py-24 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
           ) : (
             <>
               <LandingCmsTab tab={tab} v={v} set={set} />
@@ -257,10 +261,10 @@ export default function LandingCms() {
           <div className="hidden xl:block">
             <div className="sticky top-4 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="flex items-center justify-between px-4 py-2 border-b">
-                <span className="text-sm font-semibold text-emerald-700">● Live preview</span>
+                <span className="text-sm font-semibold text-blue-700">● Live preview</span>
                 <div className="flex items-center gap-1">
-                  <button type="button" title="Computer" onClick={() => setPhone(false)} className={`p-1.5 rounded-lg ${phone ? "text-slate-400" : "bg-emerald-50 text-emerald-700"}`}><Monitor className="w-4 h-4" /></button>
-                  <button type="button" title="Phone" onClick={() => setPhone(true)} className={`p-1.5 rounded-lg ${phone ? "bg-emerald-50 text-emerald-700" : "text-slate-400"}`}><Smartphone className="w-4 h-4" /></button>
+                  <button type="button" title="Computer" onClick={() => setPhone(false)} className={`p-1.5 rounded-lg ${phone ? "text-slate-400" : "bg-blue-50 text-blue-700"}`}><Monitor className="w-4 h-4" /></button>
+                  <button type="button" title="Phone" onClick={() => setPhone(true)} className={`p-1.5 rounded-lg ${phone ? "bg-blue-50 text-blue-700" : "text-slate-400"}`}><Smartphone className="w-4 h-4" /></button>
                   <button type="button" title="Reload" onClick={() => frameRef.current?.contentWindow?.location.reload()} className="p-1.5 text-slate-500"><RefreshCw className="w-4 h-4" /></button>
                 </div>
               </div>

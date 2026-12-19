@@ -3926,9 +3926,9 @@ const s = StyleSheet.create({
   diningIcon: { padding: sp(2), borderRadius: 9999, backgroundColor: colors.blue[100] },
   diningTitle: { fontSize: 16, lineHeight: 24, fontWeight: '700', color: colors.gray[900], flexShrink: 1 },
   underReview: { fontSize: 10, lineHeight: 14, fontWeight: '900', color: colors.blue[500], letterSpacing: 1 },
-  topButtons: { paddingVertical: sp(2), paddingHorizontal: sp(1), flexDirection: 'row', gap: sp(2) },
+  topButtons: { paddingVertical: sp(2), paddingHorizontal: sp(2), flexDirection: 'row', gap: sp(2) },
   micRound: { width: 30, height: 30, borderRadius: 15, backgroundColor: alpha('#B80B3D', 0.08), alignItems: 'center', justifyContent: 'center' },
-  pillBtn: { paddingVertical: sp(3), borderRadius: 9999, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray[200], alignItems: 'center', ...shadow.sm },
+  pillBtn: { paddingVertical: sp(3), paddingHorizontal: sp(5), borderRadius: 9999, overflow: 'hidden', borderWidth: 1, borderColor: colors.gray[200], alignItems: 'center', ...shadow.sm },
   pillText: { fontWeight: '700', fontSize: 14, lineHeight: 20 },
 
   // lists

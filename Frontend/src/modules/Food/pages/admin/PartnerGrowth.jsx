@@ -48,7 +48,7 @@ function useList(url, params) {
 
 const Loading = () => (
   <div className="py-20 flex justify-center">
-    <Loader2 className="w-7 h-7 animate-spin text-orange-500" />
+    <Loader2 className="w-7 h-7 animate-spin text-blue-600" />
   </div>
 )
 const Empty = ({ children }) => <p className="py-14 text-center text-sm text-slate-500">{children}</p>

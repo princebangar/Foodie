@@ -477,7 +477,7 @@ function FoodHomeHeader({
               style={s.micBox}
             >
               <View style={s.micRound}>
-                <Mic size={17} color="#E23744" />
+                <Mic size={17} color="#DC2626" />
               </View>
             </Pressable>
           </Pressable>

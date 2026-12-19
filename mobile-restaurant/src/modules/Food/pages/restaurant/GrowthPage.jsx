@@ -144,8 +144,8 @@ function Offers() {
           <Input label="Your discount %" value={form.percent} onChangeText={digits('percent', 3)} keyboardType="number-pad" placeholder="25" />
         </View>
         <View style={styles.row}>
-          <Input label="Max discount ₹ (optional)" value={form.maxDiscount} onChangeText={digits('maxDiscount', 5)} keyboardType="number-pad" placeholder="100" />
-          <Input label="Min order ₹ (optional)" value={form.minOrderValue} onChangeText={digits('minOrderValue', 5)} keyboardType="number-pad" placeholder="199" />
+          <Input label="Max discount ₹" value={form.maxDiscount} onChangeText={digits('maxDiscount', 5)} keyboardType="number-pad" placeholder="Optional" />
+          <Input label="Min order ₹" value={form.minOrderValue} onChangeText={digits('minOrderValue', 5)} keyboardType="number-pad" placeholder="Optional" />
         </View>
         <Input label="Valid for how many days (empty = no end)" value={form.validDays} onChangeText={digits('validDays', 3)} keyboardType="number-pad" placeholder="30" />
         <Button title="Send for approval" onPress={submit} busy={busy} disabled={form.couponCode.length < 4 || !(Number(form.percent) >= 1 && Number(form.percent) <= 100)} />

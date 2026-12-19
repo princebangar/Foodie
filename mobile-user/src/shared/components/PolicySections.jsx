@@ -11,7 +11,7 @@ import { resolveFont } from "@/theme/fonts"
 import { dropEmptyParagraphs } from "@/lib/cmsHtml"
 import { splitPolicySections, policyIconName } from "@/shared/utils/policySections"
 
-const RED = "#CB202D"
+const RED = "#DC2626"
 const font = (w) => resolveFont(fonts.poppins, w)
 
 const tagsStyles = {

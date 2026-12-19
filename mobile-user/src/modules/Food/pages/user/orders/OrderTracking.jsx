@@ -2813,7 +2813,8 @@ export default function OrderTracking() {
         <DialogContent style={s.sheetDialog}>
           <ScrollView style={{ maxHeight: 640 }} keyboardShouldPersistTaps="handled">
             <DialogHeader style={{ marginBottom: sp(2) }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: sp(2), justifyContent: 'center' }}>
+              {/* room for the dialog's close button on the right (it covered the end of the title) */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: sp(2), justifyContent: 'center', paddingHorizontal: 40 }}>
                 <Star size={24} color="#DC2626" fill="#DC2626" />
                 <Text style={{ fontSize: 20, lineHeight: 24, fontWeight: '700', color: t.dark ? colors.white : colors.gray[900] }}>Rate your Experience</Text>
               </View>
@@ -2883,7 +2884,7 @@ export default function OrderTracking() {
 
       <Dialog open={showAppRating} onOpenChange={setShowAppRating}>
         <DialogContent style={s.sheetDialog}>
-          <Text style={{ fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: sp(4), color: t.dark ? colors.white : colors.gray[900] }}>How do you like the Foodie app?</Text>
+          <Text style={{ fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: sp(4), paddingHorizontal: 40, color: t.dark ? colors.white : colors.gray[900] }}>How do you like the Foodie app?</Text>
           <RateAppForm onDone={() => setShowAppRating(false)} />
         </DialogContent>
       </Dialog>

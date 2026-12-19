@@ -8,14 +8,16 @@ import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } fr
 import { LinearGradient } from "expo-linear-gradient"
 import { X, ChevronRight } from "lucide-react-native"
 import { Link } from "@/lib/router"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { AppImage, Text } from "@/native/ui"
+import { bottomNavMetrics } from "@/native/ui/useBottomNavSpace"
 import { alpha, colors } from "@/theme"
 import { useCart } from "@food/context/CartContext"
 import dishFallbackImage from "@food/assets/placeholders/dish_fallback.webp"
 import { isBottomNavVisible, subscribeBottomNavVisibility } from "@food/utils/bottomNavEvents"
 import { flyToCart, sourceToViewportPoint, isShownOnScreen, FLY_ARRIVE_MS } from "@food/utils/flyToCart"
 
-const CARD_BOTTOM_WITH_NAV_PX = 112
+const CARD_GAP_OVER_NAV_PX = 16
 const CARD_BOTTOM_WITHOUT_NAV_PX = 32
 
 const lineBaseId = (id) => String(id || "").split("::")[0]
@@ -45,6 +47,10 @@ function Thumb({ item, idx, count, hidden }) {
 }
 
 export default function StickyCartCard({ active = true }) {
+  // above the bottom bar wherever it sits: without the system inset the card hid behind the bar on three-button phones
+  const insets = useSafeAreaInsets()
+  const { height: navHeight, gap: navGap } = bottomNavMetrics(insets.bottom)
+  const bottomWithNav = navHeight + navGap + insets.bottom + CARD_GAP_OVER_NAV_PX
   const { cart, getCartCount, lastAddEvent } = useCart()
   const { width: winW, height: winH } = useWindowDimensions()
   const [isVisible, setIsVisible] = useState(true)
@@ -92,10 +98,10 @@ export default function StickyCartCard({ active = true }) {
       const node = thumbsRef.current
       if (node?.measureInWindow) {
         node.measureInWindow((x, y, w, h) => {
-          launch(w || h ? { x: x + 20, y: y + h / 2 } : { x: winW / 2, y: winH - CARD_BOTTOM_WITH_NAV_PX })
+          launch(w || h ? { x: x + 20, y: y + h / 2 } : { x: winW / 2, y: winH - bottomWithNav })
         })
       } else {
-        launch({ x: winW / 2, y: winH - CARD_BOTTOM_WITH_NAV_PX })
+        launch({ x: winW / 2, y: winH - bottomWithNav })
       }
     })
     return () => {
@@ -110,7 +116,7 @@ export default function StickyCartCard({ active = true }) {
   })
 
   // bottom: tween 0.25 s ease [0.22, 1, 0.36, 1]; enter: opacity 0 -> 1, scale 0.9 -> 1 (spring 300 / 25)
-  const bottomPx = !navVisible ? CARD_BOTTOM_WITHOUT_NAV_PX : CARD_BOTTOM_WITH_NAV_PX
+  const bottomPx = !navVisible ? CARD_BOTTOM_WITHOUT_NAV_PX + insets.bottom : bottomWithNav
   const bottom = useRef(new Animated.Value(bottomPx)).current
   const enter = useRef(new Animated.Value(0)).current
   useEffect(() => {

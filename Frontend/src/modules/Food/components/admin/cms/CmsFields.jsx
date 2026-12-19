@@ -4,7 +4,7 @@ import { Loader2, Upload, Trash2, Plus, ArrowUp, ArrowDown, Save, RotateCcw } fr
 import { adminAPI } from "@food/api"
 
 const inputCls =
-  "mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-400"
+  "mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
 
 export function Field({ label, hint, children }) {
   return (
@@ -48,7 +48,7 @@ export function Toggle({ label, hint, checked, onChange }) {
       <button
         type="button"
         onClick={() => onChange(!checked)}
-        className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${checked ? "bg-emerald-500" : "bg-slate-300"}`}
+        className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${checked ? "bg-blue-600" : "bg-slate-300"}`}
         aria-pressed={!!checked}
       >
         <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
@@ -60,7 +60,7 @@ export function Toggle({ label, hint, checked, onChange }) {
 export function Checkbox({ label, checked, onChange }) {
   return (
     <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer select-none">
-      <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 accent-orange-500" />
+      <input type="checkbox" checked={!!checked} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 accent-blue-600" />
       {label}
     </label>
   )
@@ -152,7 +152,7 @@ export function ListEditor({ items, onChange, renderItem, newItem, addLabel = "A
       <button
         type="button"
         onClick={() => onChange([...list, typeof newItem === "function" ? newItem() : { ...newItem }])}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-orange-300 text-orange-600 text-sm font-semibold hover:bg-orange-50"
+        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-blue-300 text-blue-600 text-sm font-semibold hover:bg-blue-50"
       >
         <Plus className="w-4 h-4" /> {addLabel}
       </button>
@@ -248,10 +248,10 @@ export function useAppConfigEditor(key) {
 
 export function SaveBar({ onSave, saving, dirty, onReset, extra }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 md:shrink-0">
       {extra}
       {onReset && (
-        <button type="button" onClick={onReset} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+        <button type="button" onClick={onReset} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 whitespace-nowrap">
           <RotateCcw className="w-4 h-4" /> Defaults
         </button>
       )}
@@ -259,7 +259,7 @@ export function SaveBar({ onSave, saving, dirty, onReset, extra }) {
         type="button"
         onClick={onSave}
         disabled={saving || !dirty}
-        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors text-white text-sm font-semibold whitespace-nowrap disabled:opacity-50"
       >
         {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save changes
       </button>
@@ -276,7 +276,7 @@ export function Tabs({ tabs, active, onChange }) {
           type="button"
           onClick={() => onChange(t.id)}
           className={`px-4 py-2 rounded-full text-sm font-semibold border transition-colors ${
-            active === t.id ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+            active === t.id ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
           }`}
         >
           {t.label}

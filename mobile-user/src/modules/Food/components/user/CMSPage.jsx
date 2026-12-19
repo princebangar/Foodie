@@ -20,7 +20,7 @@ import PolicySections, { hasPolicyBody } from "@/shared/components/PolicySection
 import { loadBusinessSettings, getCachedSettings } from "@food/utils/businessSettings"
 import { isModuleAuthenticated } from "@food/utils/auth"
 
-const RED = "#CB202D"
+const RED = "#DC2626"
 
 const toPageData = (page, defaultTitle) => ({
   title: page?.title || defaultTitle,

@@ -30,7 +30,15 @@ import {
 import apiClient from '@food/api/axios';
 import { useNavigate } from '@/lib/router';
 import { toast } from '@/lib/toast';
-import { ensureOnlineLocationPermission, setRiderBackgroundHandler } from '@/lib/riderLocation';
+import {
+  ensureOnlineLocationPermission,
+  setRiderBackgroundHandler,
+  getBatteryPrompt,
+  subscribeBatteryPrompt,
+  dismissBatteryPrompt,
+  openBatterySettings,
+  openRiderAppSettings,
+} from '@/lib/riderLocation';
 import { isLocationDisclosureShown, subscribeLocationDisclosureShown } from '@/lib/locationDisclosure';
 import { AppImage, Sheet, Text, useBottomNavSpace } from '@/native/ui';
 import { StatusBar } from '@/native/ui/SectionStatusBar';
@@ -165,6 +173,32 @@ function SlideUp({ children }) {
  * DeliveryHomeV2 - Premium 1:1 Match with Original App UI.
  * Featuring logical tab switching for Feed, Pocket, History, and Profile.
  */
+/** Going online with battery optimisation on: how to keep orders coming with the screen off (lib/riderLocation). */
+function BatteryPromptCard() {
+  const visible = useSyncExternalStore(subscribeBatteryPrompt, getBatteryPrompt);
+  if (!visible) return null;
+  return (
+    <View style={styles.batteryCard}>
+      <Text style={styles.batteryTitle}>Keep getting orders with the screen off</Text>
+      <Text style={styles.batteryText}>
+        In Battery settings choose "All apps", open Foodie Delivery Partner and select "Don't optimise". On Xiaomi / Redmi /
+        POCO set Battery saver to "No restrictions" and turn on Autostart.
+      </Text>
+      <View style={styles.batteryBtns}>
+        <Pressable onPress={openBatterySettings} style={({ pressed }) => [styles.batteryBtnMain, pressed && styles.pressed]}>
+          <Text style={styles.batteryBtnMainText}>Battery settings</Text>
+        </Pressable>
+        <Pressable onPress={openRiderAppSettings} style={({ pressed }) => [styles.batteryBtn, pressed && styles.pressed]}>
+          <Text style={styles.batteryBtnText}>App settings</Text>
+        </Pressable>
+        <Pressable onPress={dismissBatteryPrompt} style={({ pressed }) => [styles.batteryBtn, pressed && styles.pressed]}>
+          <Text style={styles.batteryBtnText}>Not now</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function DeliveryHomeV2({ tab = 'feed' }) {
   const navigate = useNavigate();
   const tabActive = useDeliveryTabActive();
@@ -1247,6 +1281,8 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                 </View>
               )}
 
+              {!activeOrder && isOnline ? <BatteryPromptCard /> : null}
+
               {!activeOrder && cashLimitNotice?.blocked ? (
                 <View style={styles.cashLimit}>
                   <Text style={styles.cashLimitKicker}>Cash Limit Alert</Text>
@@ -1594,6 +1630,14 @@ const styles = StyleSheet.create({
   statUnit: { fontSize: 11, lineHeight: 14, color: alpha(colors.white, 0.8), fontWeight: '700', marginBottom: 2 },
   statIcon: { flexShrink: 0, width: 36, height: 36, backgroundColor: colors.white, borderRadius: 14, alignItems: 'center', justifyContent: 'center', elevation: 8 },
   rotate45: { transform: [{ rotate: '45deg' }] },
+  batteryCard: { marginTop: 12, backgroundColor: alpha(colors.white, 0.08), borderRadius: 16, padding: 14, borderWidth: 1, borderColor: alpha(colors.white, 0.15) },
+  batteryTitle: { color: colors.white, fontFamily: fonts.sora, fontWeight: '800', fontSize: 13, lineHeight: 18, marginBottom: 4 },
+  batteryText: { color: colors.gray[300], fontSize: 11, lineHeight: 16 },
+  batteryBtns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  batteryBtnMain: { backgroundColor: colors.white, borderRadius: 9999, paddingHorizontal: 14, paddingVertical: 7 },
+  batteryBtnMainText: { color: deliveryTheme.primary, fontWeight: '800', fontSize: 12 },
+  batteryBtn: { borderRadius: 9999, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1, borderColor: alpha(colors.white, 0.3) },
+  batteryBtnText: { color: colors.white, fontWeight: '700', fontSize: 12 },
   systemCard: { backgroundColor: alpha(colors.white, 0.05), borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: deliveryTheme.border, ...roundedShadow },
   systemRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   systemDotWrap: { width: 40, height: 40, backgroundColor: deliveryTheme.primarySoft, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
@@ -1642,8 +1686,10 @@ const styles = StyleSheet.create({
   dropWrap: { position: 'absolute', left: 0, right: 0, zIndex: 120, paddingHorizontal: 16 },
   dropCard: {
     backgroundColor: colors.white,
-    borderRadius: 48,
-    padding: 32,
+    borderRadius: 40,
+    // was 32 all round + 8 inside: on a 360dp phone the name and address got ~67dp and broke inside words
+    paddingHorizontal: 20,
+    paddingVertical: 28,
     borderWidth: 1,
     borderColor: colors.gray[100],
     alignItems: 'center',
@@ -1655,16 +1701,17 @@ const styles = StyleSheet.create({
   },
   dropHandleRow: { width: '100%', alignItems: 'center', paddingBottom: 16, marginTop: -8 },
   dropHandle: { padding: 4, borderRadius: 9999 },
-  dropTop: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', alignItems: 'flex-start', marginBottom: 40, paddingHorizontal: 8, gap: 12 },
-  dropTopLeft: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, flex: 1, minWidth: 0 },
-  dropAvatar: { width: 64, height: 64, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: deliveryTheme.border, ...roundedShadow },
+  dropTop: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', alignItems: 'flex-start', marginBottom: 32, gap: 12 },
+  dropTopLeft: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, flex: 1, minWidth: 0 },
+  dropAvatar: { width: 52, height: 52, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: deliveryTheme.border, ...roundedShadow },
   dropName: { color: colors.gray[950], fontSize: 20, lineHeight: 24, fontFamily: fonts.sora, fontWeight: '700' },
   dropAddress: { color: colors.gray[500], fontSize: 12, lineHeight: 17, fontWeight: '500', marginTop: 6 },
   dropStatus: { fontSize: 10, lineHeight: 14, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 2, marginTop: 6, color: deliveryTheme.primary },
-  dropBtns: { flexDirection: 'row', gap: 8 },
+  // call and navigate stacked: the text column keeps the width
+  dropBtns: { flexDirection: 'column', gap: 8 },
   callBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: deliveryTheme.primarySoft, borderWidth: 1, borderColor: deliveryTheme.primaryBorder, alignItems: 'center', justifyContent: 'center' },
   navBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.gray[900], alignItems: 'center', justifyContent: 'center', elevation: 8 },
-  dropNote: { width: '100%', backgroundColor: deliveryTheme.primarySoft, borderWidth: 1, borderColor: deliveryTheme.primaryBorder, borderRadius: 24, padding: 20, marginBottom: 32, flexDirection: 'row', gap: 16, alignItems: 'flex-start', marginHorizontal: 8, ...roundedShadow },
+  dropNote: { width: '100%', backgroundColor: deliveryTheme.primarySoft, borderWidth: 1, borderColor: deliveryTheme.primaryBorder, borderRadius: 24, padding: 20, marginBottom: 32, flexDirection: 'row', gap: 16, alignItems: 'flex-start', ...roundedShadow },
   dropNoteIcon: { width: 40, height: 40, backgroundColor: colors.white, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: deliveryTheme.border, ...roundedShadow },
   dropNoteKicker: { fontSize: 10, lineHeight: 14, fontFamily: fonts.sora, fontWeight: '900', color: deliveryTheme.primary, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 6, opacity: 0.8 },
   dropNoteText: { fontSize: 14, lineHeight: 22, fontWeight: '700', color: colors.gray[950], textTransform: 'capitalize' },

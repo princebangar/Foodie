@@ -88,7 +88,7 @@ export default function DeliveryPartnerReport() {
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
         {loading ? (
-          <div className="py-20 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-orange-500" /></div>
+          <div className="py-20 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-blue-600" /></div>
         ) : !data.items.length ? (
           <p className="py-16 text-center text-slate-500 text-sm">No delivery data for these filters.</p>
         ) : (

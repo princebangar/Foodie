@@ -6,6 +6,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { ChevronRight, X } from 'lucide-react-native';
 import { useNavigate } from '@/lib/router';
 import { Text } from '@/native/ui';
+import { bottomNavMetrics } from '@/native/ui/useBottomNavSpace';
 import { alpha, colors, radius, sp } from '@/theme';
 import { useOrders } from '@food/context/OrdersContext';
 import { useProfile } from '@food/context/ProfileContext';
@@ -552,6 +553,7 @@ const TrackingCardContent = memo(
     navigate,
   }) => {
     const insets = useSafeAreaInsets();
+    const navMetrics = bottomNavMetrics(insets.bottom);
 
     const renderBadge = () => {
       const isTakeawayOrDining =
@@ -606,7 +608,7 @@ const TrackingCardContent = memo(
         pointerEvents="box-none"
         style={[
           s.fixed,
-          { bottom: (hasBottomNav ? sp(32) : sp(6)) + insets.bottom },
+          { bottom: (hasBottomNav ? navMetrics.height + navMetrics.gap + 32 : sp(6)) + insets.bottom },
           {
             opacity: anim,
             transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [100, 0] }) }],

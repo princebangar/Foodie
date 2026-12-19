@@ -100,7 +100,7 @@ export default function PolicyEditor({ baseKey, label, withGlance = false, sampl
                 key={r}
                 onClick={() => setRole(r)}
                 className={`px-5 py-2 text-sm font-semibold rounded-lg ${
-                  role === r ? "bg-orange-500 text-white" : "text-slate-600 hover:bg-slate-50"
+                  role === r ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-50"
                 }`}
               >
                 {cap(r)}
@@ -111,7 +111,7 @@ export default function PolicyEditor({ baseKey, label, withGlance = false, sampl
 
         {loading ? (
           <div className="py-24 flex justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
+            <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
           </div>
         ) : (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
@@ -126,7 +126,7 @@ export default function PolicyEditor({ baseKey, label, withGlance = false, sampl
               <button
                 onClick={save}
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 text-white text-sm font-semibold disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors text-white text-sm font-semibold disabled:opacity-60"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save
               </button>
@@ -183,7 +183,7 @@ export default function PolicyEditor({ baseKey, label, withGlance = false, sampl
                       )}
                       <button
                         onClick={() => setExtra({ glance: [...(extra.glance || []), { label: "", value: "", note: "" }] })}
-                        className="text-sm font-semibold text-orange-600 inline-flex items-center gap-1"
+                        className="text-sm font-semibold text-blue-600 inline-flex items-center gap-1"
                       >
                         <Plus className="w-4 h-4" /> Add card
                       </button>
@@ -207,7 +207,7 @@ export default function PolicyEditor({ baseKey, label, withGlance = false, sampl
                       <h3 className="font-semibold text-slate-900">Step by step charges</h3>
                       <button
                         onClick={() => setExtra({ steps: [...(extra.steps || []), { title: "", desc: "", badge: "" }] })}
-                        className="text-sm font-semibold text-orange-600 inline-flex items-center gap-1"
+                        className="text-sm font-semibold text-blue-600 inline-flex items-center gap-1"
                       >
                         <Plus className="w-4 h-4" /> Add step
                       </button>
@@ -234,7 +234,7 @@ export default function PolicyEditor({ baseKey, label, withGlance = false, sampl
                       <button
                         type="button"
                         onClick={() => setForm({ ...form, content: sample })}
-                        className="text-xs font-semibold text-orange-600"
+                        className="text-xs font-semibold text-blue-600"
                       >
                         Insert sample content
                       </button>

@@ -12,7 +12,7 @@ export default function PolicyPageLoader() {
   return (
     <View style={s.page} accessibilityRole="progressbar" accessibilityLiveRegion="polite">
       <Spin>
-        <Loader2 size={40} color="#CB202D" />
+        <Loader2 size={40} color="#DC2626" />
       </Spin>
       <Text style={s.label}>Loading...</Text>
     </View>

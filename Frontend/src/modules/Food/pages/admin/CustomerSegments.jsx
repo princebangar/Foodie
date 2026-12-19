@@ -119,7 +119,7 @@ export default function CustomerSegments() {
         <div className="ml-auto flex gap-2">
           {type === "reputed" ? (
             <>
-              <button onClick={() => openComposer("offer")} className="px-3 py-2 rounded-lg bg-orange-500 text-white text-sm font-semibold">Send special offer</button>
+              <button onClick={() => openComposer("offer")} className="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors text-white text-sm font-semibold">Send special offer</button>
               <button onClick={() => openComposer("diamond")} className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold">Send Diamond offer</button>
             </>
           ) : (
@@ -130,7 +130,7 @@ export default function CustomerSegments() {
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
         {loading ? (
-          <div className="py-20 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-orange-500" /></div>
+          <div className="py-20 flex justify-center"><Loader2 className="w-7 h-7 animate-spin text-blue-600" /></div>
         ) : !data.items.length ? (
           <p className="py-16 text-center text-slate-500 text-sm">No customers match this rule yet.</p>
         ) : (
@@ -208,7 +208,7 @@ export default function CustomerSegments() {
               <span className="text-xs font-semibold text-slate-600">Message (mention the coupon code you created in Coupons)</span>
               <textarea rows={4} value={composer.message} onChange={(e) => setComposer({ ...composer, message: e.target.value })} className="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
             </label>
-            <button onClick={send} disabled={sending} className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-orange-500 text-white font-semibold disabled:opacity-60">
+            <button onClick={send} disabled={sending} className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 transition-colors text-white font-semibold disabled:opacity-60">
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send notification
             </button>
           </div>

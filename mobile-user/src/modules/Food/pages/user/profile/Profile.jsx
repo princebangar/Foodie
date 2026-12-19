@@ -335,7 +335,7 @@ export default function Profile({ isTabActive = true }) {
                 {profileImageSrc || !initialOf(displayName) ? (
                   <AppImage src={profileImageSrc || DEFAULT_AVATAR} fallback={DEFAULT_AVATAR} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityLabel={displayName} />
                 ) : (
-                  <UserAvatar profile={{ name: displayName }} size={72} style={StyleSheet.absoluteFill} />
+                  <UserAvatar profile={{ name: displayName }} size={64} style={StyleSheet.absoluteFill} />
                 )}
               </View>
               <View style={{ flex: 1 }}>

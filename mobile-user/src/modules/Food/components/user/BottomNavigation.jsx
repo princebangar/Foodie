@@ -10,6 +10,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useLocation, useNavigate } from '@/lib/router';
 import { announceTabSwitch, navigateAfterTabSwitch, useAnnouncedTab } from '@/lib/tabSwitch';
 import { Text } from '@/native/ui';
+import { bottomNavMetrics } from '@/native/ui/useBottomNavSpace';
 import { alpha, colors, useTheme } from '@/theme';
 import api from '@food/api';
 import { useProfile } from '@food/context/ProfileContext';
@@ -31,6 +32,7 @@ export default function BottomNavigation() {
   const navigate = useNavigate();
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: navHeight, gap: navGap } = bottomNavMetrics(insets.bottom);
   const pathname = location.pathname;
   const [under250PriceLimit, setUnder250PriceLimit] = useState(() => getCachedUnder250PriceLimit(250));
 
@@ -216,12 +218,13 @@ export default function BottomNavigation() {
     <Animated.View
       pointerEvents="box-none"
       accessibilityElementsHidden={!isVisible}
-      style={[styles.wrap, { bottom: 24 + insets.bottom, transform: [{ translateY }] }]}
+      style={[styles.wrap, { bottom: navGap + insets.bottom, transform: [{ translateY }] }]}
     >
       <View
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
         style={[
           styles.bar,
+          { height: navHeight },
           { backgroundColor: t.dark ? '#1a1a1a' : colors.white, borderColor: t.dark ? alpha('#ffffff', 0.1) : colors.gray[100] },
         ]}
       >
@@ -230,6 +233,7 @@ export default function BottomNavigation() {
             pointerEvents="none"
             style={[
               styles.pill,
+              navHeight < 72 && { top: 7, bottom: 7 },
               {
                 width: itemWidth - 8,
                 backgroundColor: t.dark ? alpha('#DC2626', 0.1) : '#FFF5F5',

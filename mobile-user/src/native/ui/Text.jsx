@@ -70,7 +70,9 @@ export const TextInput = forwardRef(function TextInput({ style, placeholderTextC
       placeholderTextColor={placeholderTextColor ?? t.textMuted}
       underlineColorAndroid="transparent"
       {...props}
-      style={[{ color: t.text, padding: 0 }, ...fontStyle(style, family)]}
+      // an explicit background replaces Android's own EditText background, whose black underline showed under
+      // multiline boxes (the feedback box) even with underlineColorAndroid="transparent"
+      style={[{ color: t.text, padding: 0, backgroundColor: 'transparent' }, ...fontStyle(style, family)]}
     />
   );
 });

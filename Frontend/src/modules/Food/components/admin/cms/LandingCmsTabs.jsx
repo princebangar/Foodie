@@ -31,7 +31,7 @@ function IconPicker({ value, onChange }) {
             aria-label={name}
             aria-pressed={value === name}
             onClick={() => onChange(name)}
-            className={`w-9 h-9 rounded-lg border flex items-center justify-center ${value === name ? "border-emerald-700 bg-emerald-50 text-emerald-700" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}
+            className={`w-9 h-9 rounded-lg border flex items-center justify-center ${value === name ? "border-blue-600 bg-blue-50 text-blue-700" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}
           >
             <Icon className="w-4 h-4" />
           </button>

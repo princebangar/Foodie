@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Text } from '@/native/ui';
+import { bottomNavMetrics } from '@/native/ui/useBottomNavSpace';
 import { fonts } from '@/theme';
 
 const BAR_HEIGHT = 72;
@@ -46,14 +47,15 @@ function TabIcon({ label, Icon, active, accent }) {
 const DriverNavBar = ({ items = [], accent = '#2563EB' }) => {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { height, gap } = bottomNavMetrics(insets.bottom);
   const sideGap = width <= 380 ? 12 : 24;
   const barWidth = Math.min(width - sideGap * 2, 448);
   const count = Math.max(items.length, 1);
   const labelSize = count >= 6 ? (width <= 380 ? 8 : 8.5) : 9;
 
   return (
-    <View pointerEvents="box-none" style={[styles.nav, { bottom: BAR_GAP + insets.bottom }]}>
-      <View style={[styles.bar, { width: barWidth }]} accessibilityRole="tablist">
+    <View pointerEvents="box-none" style={[styles.nav, { bottom: gap + insets.bottom }]}>
+      <View style={[styles.bar, { width: barWidth, height }]} accessibilityRole="tablist">
         {items.map(({ key, label, Icon, active, onSelect, badge, onPreload }) => (
           <Pressable
             key={key}

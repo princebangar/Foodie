@@ -13,7 +13,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as Battery from 'expo-battery';
 import * as IntentLauncher from 'expo-intent-launcher';
-import { Alert, AppState, Linking, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { hydrateStorage } from './storage';
 import { requestLocationDisclosure } from './locationDisclosure';
 
@@ -158,8 +158,36 @@ export async function startOnlineLocationUpdates() {
 
 // With battery optimization on, Android (MIUI even more) throttles the location service once the screen is off. Going
 // online asks once per app start (and at most once a day after "Not now") to let the app run in the background.
+// Shown as a card on the Feed (DeliveryHomeV2), not a system Alert: a new-order popup opened over the Alert, and a tap
+// on the Alert closed the popup, which came straight back, so neither could be used (19 Dec).
 const BATTERY_ASKED_KEY = 'delivery_battery_prompt_at';
 let batteryAskedThisRun = false;
+let batteryPromptVisible = false;
+const batteryListeners = new Set();
+const setBatteryPrompt = (visible) => {
+  batteryPromptVisible = visible;
+  batteryListeners.forEach((fn) => fn());
+};
+export const getBatteryPrompt = () => batteryPromptVisible;
+export const subscribeBatteryPrompt = (fn) => {
+  batteryListeners.add(fn);
+  return () => batteryListeners.delete(fn);
+};
+export function dismissBatteryPrompt() {
+  localStorage.setItem(BATTERY_ASKED_KEY, String(Date.now()));
+  setBatteryPrompt(false);
+}
+export function openBatterySettings() {
+  setBatteryPrompt(false);
+  // the system's battery optimisation list: needs no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission (Play restricts it)
+  IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.IGNORE_BATTERY_OPTIMIZATION_SETTINGS).catch(() =>
+    Linking.openSettings().catch(() => {}),
+  );
+}
+export function openRiderAppSettings() {
+  setBatteryPrompt(false);
+  Linking.openSettings().catch(() => {});
+}
 
 async function askToRunInBackground() {
   if (Platform.OS !== 'android' || batteryAskedThisRun) return;
@@ -168,22 +196,7 @@ async function askToRunInBackground() {
     if (!(await Battery.isBatteryOptimizationEnabledAsync())) return;
     const last = Number(localStorage.getItem(BATTERY_ASKED_KEY) || 0);
     if (Date.now() - last < 24 * 60 * 60 * 1000) return;
-    Alert.alert(
-      'Keep getting orders with the screen off',
-      'In Battery settings choose "All apps", open Foodie Delivery Partner and select "Don\'t optimise", so your location and new orders keep coming while the phone is locked.\n\nOn Xiaomi / Redmi / POCO phones set Battery saver to "No restrictions" and turn on Autostart in the app settings.',
-      [
-        { text: 'Not now', style: 'cancel', onPress: () => localStorage.setItem(BATTERY_ASKED_KEY, String(Date.now())) },
-        { text: 'App settings', onPress: () => Linking.openSettings().catch(() => {}) },
-        {
-          // the system's battery optimisation list: needs no REQUEST_IGNORE_BATTERY_OPTIMIZATIONS permission (Play restricts it)
-          text: 'Battery settings',
-          onPress: () =>
-            IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.IGNORE_BATTERY_OPTIMIZATION_SETTINGS).catch(() =>
-              Linking.openSettings().catch(() => {}),
-            ),
-        },
-      ],
-    );
+    setBatteryPrompt(true);
   } catch {
     // no battery API on this device: nothing to ask
   }

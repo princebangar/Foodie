@@ -632,7 +632,7 @@ export default function ExploreMore() {
   const helpItems = [
     { id: 1, label: 'Support', icon: LifeBuoy, route: '/food/restaurant/help-centre/support' },
     { id: 2, label: 'Share your feedback', icon: Edit, route: '/food/restaurant/Share-Feedback' },
-    { id: 3, label: 'FAQs', icon: MessageSquare, route: '/food/restaurant/help-content' },
+    { id: 3, label: 'FAQs', icon: MessageSquare, route: '/food/restaurant/faqs' },
     { id: 4, label: 'Cancellation & Refund policy', icon: FileText, route: '/food/restaurant/cancellation-policy' },
     { id: 5, label: 'Terms of Service', icon: FileText, route: '/food/restaurant/terms' },
     { id: 6, label: 'Privacy Policy', icon: Info, route: '/food/restaurant/privacy' },

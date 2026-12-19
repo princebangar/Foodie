@@ -94,7 +94,7 @@ export function FoodPolicyPage({ endpoint, defaultTitle, icon: EmptyIcon, useRet
       <View style={s.loadingPage}>
         <View style={s.loadingInner}>
           <Spin>
-            <Loader2 size={40} color="#CB202D" />
+            <Loader2 size={40} color="#DC2626" />
           </Spin>
           <Text style={s.loadingText}>Loading...</Text>
         </View>
@@ -120,7 +120,7 @@ export function FoodPolicyPage({ endpoint, defaultTitle, icon: EmptyIcon, useRet
     h6: { fontFamily: font(800), color: heading },
     strong: { fontFamily: font(600), color: heading },
     b: { fontFamily: font(600), color: heading },
-    a: { color: t.dark ? "#DC2626" : "#CB202D", textDecorationLine: "underline", fontFamily: font(500) },
+    a: { color: t.dark ? "#DC2626" : "#DC2626", textDecorationLine: "underline", fontFamily: font(500) },
     hr: { marginTop: 28, marginBottom: 48, backgroundColor: t.dark ? colors.slate[700] : colors.slate[200], height: 1 },
     blockquote: { borderLeftWidth: 4, borderLeftColor: t.dark ? colors.slate[700] : colors.slate[200], paddingLeft: 16, fontStyle: "italic" },
   }

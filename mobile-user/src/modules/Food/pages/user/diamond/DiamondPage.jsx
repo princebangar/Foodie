@@ -10,7 +10,7 @@ import { ArrowLeft, BadgePercent, Bike, ChevronRight, Info, Loader2, MessageSqua
 import { useNavigate } from "@/lib/router"
 import { toast } from "@/lib/toast"
 import { Text } from "@/native/ui"
-import { StatusBar } from "@/native/ui/SectionStatusBar"
+import { FocusedStatusBar as StatusBar } from "@/native/ui/SectionStatusBar"
 import { Spin } from "@/shared/components/Loader"
 import { alpha, colors } from "@/theme"
 import { userAPI } from "@food/api"

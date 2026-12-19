@@ -24,20 +24,20 @@ export default function PartnerPolicyCard({ kind = "restaurant" }) {
   return (
     <View style={{ marginBottom: 24 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <AlertTriangle size={18} color="#CB202D" />
+        <AlertTriangle size={18} color="#15498B" />
         <Text style={{ fontSize: 16, fontWeight: "700", color: "#111827" }}>Charges that apply to you</Text>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
         {stats.map((s) => (
-          <View key={s.label} style={{ flexGrow: 1, minWidth: "45%", borderWidth: 1, borderColor: "#FDE2E2", backgroundColor: "#FFF5F5", borderRadius: 14, padding: 12 }}>
+          <View key={s.label} style={{ flexGrow: 1, minWidth: "45%", borderWidth: 1, borderColor: "#C3D0E1", backgroundColor: "#E7EFFA", borderRadius: 14, padding: 12 }}>
             <Text style={{ fontSize: 11, color: "#6B7280" }}>{s.label}</Text>
-            <Text style={{ fontSize: 16, fontWeight: "800", color: "#B91C1C", marginTop: 2 }}>{s.value}</Text>
+            <Text style={{ fontSize: 16, fontWeight: "800", color: "#0F3A70", marginTop: 2 }}>{s.value}</Text>
           </View>
         ))}
       </View>
       {(p.points || []).map((pt, i) => (
         <View key={i} style={{ flexDirection: "row", gap: 8, marginBottom: 8 }}>
-          <Text style={{ color: "#CB202D", fontWeight: "800" }}>•</Text>
+          <Text style={{ color: "#15498B", fontWeight: "800" }}>•</Text>
           <Text style={{ flex: 1, fontSize: 14, lineHeight: 21, color: "#374151" }}>{pt}</Text>
         </View>
       ))}

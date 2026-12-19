@@ -44,6 +44,12 @@ function ItemImage({ uri }) {
  * New Order Notification Component
  * Displays a notification popup when a new order is received
  */
+// ₹239 instead of ₹239.00 (paise only when there are any): keeps the price pill narrow
+const formatLineTotal = (n) => {
+  const v = Number(n) || 0;
+  return Number.isInteger(v) ? String(v) : v.toFixed(2);
+};
+
 export default function NewOrderNotification({ order, onClose, onViewOrder }) {
   const navigate = useNavigate();
   const insets = useSafeAreaInsets();
@@ -157,6 +163,8 @@ export default function NewOrderNotification({ order, onClose, onViewOrder }) {
                         style={styles.itemCard}
                       >
                         <View style={styles.itemLeft}>
+                          {/* veg mark above the quantity: the name gets the width (it broke inside words in the narrow card) */}
+                          <View style={styles.markCol}>
                           <View
                             style={[
                               styles.vegBox,
@@ -169,6 +177,7 @@ export default function NewOrderNotification({ order, onClose, onViewOrder }) {
                           </View>
                           <View style={styles.qtyPill}>
                             <Text style={styles.qtyText}>{item.quantity}×</Text>
+                          </View>
                           </View>
                           {item.image ? <ItemImage uri={item.image} /> : null}
                           <View style={styles.itemTextCol}>
@@ -203,7 +212,7 @@ export default function NewOrderNotification({ order, onClose, onViewOrder }) {
                           />
                         ) : (
                           <View style={styles.priceBox}>
-                            <Text style={styles.priceText}>₹{(item.price * item.quantity).toFixed(2)}</Text>
+                            <Text style={styles.priceText}>₹{formatLineTotal(item.price * item.quantity)}</Text>
                           </View>
                         )}
                       </LinearGradient>
@@ -382,12 +391,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   addonText: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.slate[800] },
+  markCol: { alignItems: 'center', gap: sp(1) },
   priceBox: {
-    marginLeft: sp(2),
     backgroundColor: alpha(colors.gray[100], 0.9),
     borderWidth: 1,
     borderColor: colors.gray[200],
-    paddingHorizontal: sp(2.5),
+    paddingHorizontal: sp(2),
     paddingVertical: sp(1),
     borderRadius: 10,
   },

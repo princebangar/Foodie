@@ -30,6 +30,7 @@ import {
   ScrollView,
   UIManager,
   View,
+  AppState,
 } from "react-native";
 import ReAnimated, { Keyframe } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -1051,6 +1052,39 @@ export default function Home({ homeMode = null, isTabActive = true }) {
       return cached === null ? undefined : cached;
     } catch (e) { return undefined; }
   });
+  // Prince (19 Dec): on a slow network the section stayed a plain maroon until the admin banner arrived (or for good when
+  // the download stalled). If that banner has not shown within 2.5 s the bundled food banner is drawn under it.
+  const [festBannerShownUrl, setFestBannerShownUrl] = useState("");
+  const [festBannerSlow, setFestBannerSlow] = useState(false);
+  const festBannerWaiting = festBannerImageUrl !== "" && festBannerShownUrl !== festBannerImageUrl;
+  useEffect(() => {
+    if (!festBannerWaiting) {
+      setFestBannerSlow(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setFestBannerSlow(true), 2500);
+    return () => clearTimeout(timer);
+  }, [festBannerWaiting]);
+  // Back from the background Android may have dropped the big picture and the view stayed empty (all maroon) although the
+  // rest of the page was there: mount it again on every return, and keep trying while it is not shown.
+  const [festBannerMount, setFestBannerMount] = useState(0);
+  useEffect(() => {
+    let wasBackground = false;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") wasBackground = true;
+      if (state !== "active" || !wasBackground) return;
+      wasBackground = false;
+      setFestBannerShownUrl("");
+      setFestBannerMount((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!festBannerImageUrl || !festBannerWaiting) return undefined;
+    const retry = setInterval(() => setFestBannerMount((n) => n + 1), 15000);
+    return () => clearInterval(retry);
+  }, [festBannerImageUrl, festBannerWaiting]);
+  const showDefaultBanner = festBannerImageUrl === "" || (festBannerWaiting && festBannerSlow);
   const [festBannerTopColor, setFestBannerTopColor] = useState(() => {
     try { return localStorage.getItem("CACHED_FEST_BANNER_COLOR") || ''; } catch (e) { return ''; }
   });
@@ -1608,10 +1642,15 @@ export default function Home({ homeMode = null, isTabActive = true }) {
         );
         const newBannerUrl = typeof settings.festBannerImageUrl === "string" ? settings.festBannerImageUrl : "";
         const newTopColor = typeof settings.festBannerTopColor === "string" && settings.festBannerTopColor ? settings.festBannerTopColor : '';
-        setFestBannerImageUrl(newBannerUrl);
-        setFestBannerTopColor(newTopColor);
-        try { localStorage.setItem("CACHED_FEST_BANNER", newBannerUrl); } catch (e) {}
-        try { localStorage.setItem("CACHED_FEST_BANNER_COLOR", newTopColor); } catch (e) {}
+        // a failed request comes back as empty settings: that is not "the admin removed the banner", keep the saved one
+        if (settingsRes?.data?.success) {
+          setFestBannerImageUrl(newBannerUrl);
+          setFestBannerTopColor(newTopColor);
+          try { localStorage.setItem("CACHED_FEST_BANNER", newBannerUrl); } catch (e) {}
+          try { localStorage.setItem("CACHED_FEST_BANNER_COLOR", newTopColor); } catch (e) {}
+        } else {
+          setFestBannerImageUrl((prev) => prev ?? "");
+        }
         // (web: theme-color meta) — natively the header paints under the translucent status bar itself.
         setCachedExploreIcons({ items: mappedItems, heading });
         preloadImageUrls(
@@ -1625,8 +1664,7 @@ export default function Home({ homeMode = null, isTabActive = true }) {
           setLandingExploreMore([]);
           setExploreMoreHeading("Explore More");
           setRecommendedRestaurantsFromSettings([]);
-          setFestBannerImageUrl("");
-          try { localStorage.setItem("CACHED_FEST_BANNER", ""); } catch (e) {}
+          setFestBannerImageUrl((prev) => prev ?? "");
         }
       })
       .finally(() => {
@@ -2743,24 +2781,26 @@ export default function Home({ homeMode = null, isTabActive = true }) {
         >
           {/* admin fest banner, or the bundled default banner when the admin has none ("" = known none); nothing while
               it is not known yet (first start), so the default never shows before an admin banner */}
-          {(!!festBannerImageUrl || festBannerImageUrl === "") && (
+          {(!!festBannerImageUrl || showDefaultBanner) && (
             <View
               style={[StyleSheetAbs, { zIndex: 0, opacity: isDeliveryView ? 1 : 0 }]}
               pointerEvents={isDeliveryView ? "auto" : "none"}
             >
-              <AppImage
-                src={festBannerImageUrl || HOME_DEFAULT_BANNER}
+              {showDefaultBanner && (
+                <AppImage src={HOME_DEFAULT_BANNER} style={StyleSheetAbs} contentFit="cover" transition={0} />
+              )}
+              {!!festBannerImageUrl && <AppImage
+                key={`fest-${festBannerMount}`}
+                src={festBannerImageUrl}
                 style={{ width: "100%", height: "100%" }}
                 contentFit="cover"
-                transition={festBannerImageUrl ? 200 : 0}
+                transition={festBannerMount ? 0 : 200}
+                onLoad={() => setFestBannerShownUrl(festBannerImageUrl)}
                 onError={() => {
-                  if (!festBannerImageUrl) return;
                   setFestBannerImageUrl("");
                   setFestBannerTopColor("");
-                  try { localStorage.setItem("CACHED_FEST_BANNER", ""); } catch (e) {}
-                  try { localStorage.setItem("CACHED_FEST_BANNER_COLOR", ""); } catch (e) {}
                 }}
-              />
+              />}
             </View>
           )}
           <View style={{ zIndex: 10 }}>
