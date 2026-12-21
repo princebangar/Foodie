@@ -8,6 +8,8 @@ import { EMAIL_REGEX } from "@/shared/utils/emailValidation"
 import { prefetchModuleFcmToken } from "@food/utils/firebaseMessaging"
 import { getStoredDeliveryReferral, normalizeDeliveryReferralInput } from "../../utils/deliveryReferral"
 import useDeliveryReferEarnVisible from "../../hooks/useDeliveryReferEarnVisible"
+import usePublicAppConfig, { fieldRules } from "@food/hooks/usePublicAppConfig"
+import { expiryToIso } from "../../utils/insuranceDate"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -32,7 +34,11 @@ export default function SignupStep1() {
       vehicleNumber: "",
       drivingLicenseNumber: "",
       panNumber: "",
-      aadharNumber: ""
+      aadharNumber: "",
+      alternatePhone: "",
+      insuranceCompany: "",
+      insurancePolicyNumber: "",
+      insuranceExpiry: ""
     }
     // Pre-fill the referral code captured from a share link
     base.ref = getStoredDeliveryReferral()
@@ -47,6 +53,8 @@ export default function SignupStep1() {
     return base
   })
   const [errors, setErrors] = useState({})
+  // Admin > Partner Onboarding & Rules > Delivery onboarding: which fields are shown / mandatory
+  const { shows, needs, needsNew } = fieldRules(usePublicAppConfig("delivery_onboarding"))
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const hasUnsavedProgress = useCallback(
@@ -116,6 +124,16 @@ export default function SignupStep1() {
       updatedValue = value.replace(/\D/g, "").slice(0, 12)
     }
 
+    if (name === "alternatePhone") {
+      updatedValue = value.replace(/\D/g, "").slice(0, 10)
+    }
+
+    if (name === "insuranceExpiry") {
+      // DD/MM/YYYY while typing
+      const d = value.replace(/\D/g, "").slice(0, 8)
+      updatedValue = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/")
+    }
+
     if (name === "city" || name === "state") {
       updatedValue = sanitizeLocationValue(value)
     }
@@ -183,21 +201,47 @@ export default function SignupStep1() {
     }
 
     if (!formData.drivingLicenseNumber.trim()) {
-      newErrors.drivingLicenseNumber = "Driving license number is required"
+      if (needs("drivingLicenseNumber")) newErrors.drivingLicenseNumber = "Driving license number is required"
     } else if (!/^[A-Z]{2}[0-9]{2}[0-9]{4}[0-9]{7}$/.test(formData.drivingLicenseNumber)) {
       newErrors.drivingLicenseNumber = "Invalid DL format (e.g., MH1220110012345)"
     }
 
     if (!formData.panNumber.trim()) {
-      newErrors.panNumber = "PAN number is required"
+      if (needs("panNumber")) newErrors.panNumber = "PAN number is required"
     } else if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(formData.panNumber)) {
       newErrors.panNumber = "Invalid PAN format (e.g., ABCDE1234F)"
     }
 
     if (!formData.aadharNumber.trim()) {
-      newErrors.aadharNumber = "Aadhar number is required"
+      if (needs("aadhaarNumber")) newErrors.aadharNumber = "Aadhar number is required"
     } else if (!/^\d{12}$/.test(formData.aadharNumber.replace(/\s/g, ""))) {
       newErrors.aadharNumber = "Aadhar number must be 12 digits"
+    }
+
+    const alternate = String(formData.alternatePhone || "")
+    if (shows("alternatePhone")) {
+      if (!alternate) {
+        if (needsNew("alternatePhone")) newErrors.alternatePhone = "Alternate number is required"
+      } else if (!/^[6-9]\d{9}$/.test(alternate)) {
+        newErrors.alternatePhone = "Enter a valid 10 digit number"
+      } else if (alternate === String(formData.phone || "").replace(/\D/g, "").slice(-10)) {
+        newErrors.alternatePhone = "Use a number different from your login number"
+      }
+    }
+    if (needsNew("insuranceCompany") && !String(formData.insuranceCompany || "").trim()) {
+      newErrors.insuranceCompany = "Insurance company is required"
+    }
+    if (needsNew("insurancePolicyNumber") && !String(formData.insurancePolicyNumber || "").trim()) {
+      newErrors.insurancePolicyNumber = "Policy number is required"
+    }
+    if (shows("insuranceExpiry")) {
+      if (!formData.insuranceExpiry) {
+        if (needsNew("insuranceExpiry")) newErrors.insuranceExpiry = "Insurance expiry is required"
+      } else {
+        const iso = expiryToIso(formData.insuranceExpiry)
+        if (!iso) newErrors.insuranceExpiry = "Enter the date as DD/MM/YYYY"
+        else if (new Date(`${iso}T23:59:59`) < new Date()) newErrors.insuranceExpiry = "This insurance has expired"
+      }
     }
 
     setErrors(newErrors)
@@ -228,7 +272,11 @@ export default function SignupStep1() {
         vehicleNumber: formData.vehicleNumber.trim(),
         drivingLicenseNumber: formData.drivingLicenseNumber.trim().toUpperCase(),
         panNumber: formData.panNumber.trim().toUpperCase(),
-        aadharNumber: formData.aadharNumber.replace(/\s/g, "")
+        aadharNumber: formData.aadharNumber.replace(/\s/g, ""),
+        alternatePhone: shows("alternatePhone") ? formData.alternatePhone || "" : "",
+        insuranceCompany: shows("insuranceCompany") ? String(formData.insuranceCompany || "").trim() : "",
+        insurancePolicyNumber: shows("insurancePolicyNumber") ? String(formData.insurancePolicyNumber || "").trim() : "",
+        insuranceExpiry: shows("insuranceExpiry") ? formData.insuranceExpiry || "" : ""
       }
       sessionStorage.setItem("deliverySignupDetails", JSON.stringify(details))
       navigate("/food/delivery/signup/documents")
@@ -350,6 +398,30 @@ export default function SignupStep1() {
             </div>
           </div>
 
+          {[
+            ["alternatePhone", "Alternate Mobile Number", "10 digit number", 10, "tel"],
+            ["insuranceCompany", "Insurance Company Name", "e.g., ICICI Lombard", 100, "text"],
+            ["insurancePolicyNumber", "Insurance Policy Number", "Policy number", 60, "text"],
+            ["insuranceExpiry", "Insurance Expiry Date", "DD/MM/YYYY", 10, "numeric"],
+          ].filter(([key]) => shows(key)).map(([key, label, placeholder, maxLength, inputMode]) => (
+            <div key={key}>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                {label} {needsNew(key) ? <span className="text-red-500">*</span> : "(Optional)"}
+              </label>
+              <input
+                type="text"
+                name={key}
+                value={formData[key] || ""}
+                onChange={handleChange}
+                maxLength={maxLength}
+                inputMode={inputMode}
+                className={`w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 ${errors[key] ? "border-red-500" : "border-gray-300"}`}
+                placeholder={placeholder}
+              />
+              {errors[key] && <p className="text-red-500 text-sm mt-1">{errors[key]}</p>}
+            </div>
+          ))}
+
           {/* Vehicle Type */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -402,9 +474,10 @@ export default function SignupStep1() {
           </div>
 
           {/* Driving License Number */}
+          {shows("drivingLicenseNumber") && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Driving License Number <span className="text-red-500">*</span>
+              Driving License Number {needs("drivingLicenseNumber") && <span className="text-red-500">*</span>}
             </label>
             <input
               type="text"
@@ -418,11 +491,13 @@ export default function SignupStep1() {
             />
             {errors.drivingLicenseNumber && <p className="text-red-500 text-sm mt-1">{errors.drivingLicenseNumber}</p>}
           </div>
+          )}
 
           {/* PAN Number */}
+          {shows("panNumber") && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              PAN Number <span className="text-red-500">*</span>
+              PAN Number {needs("panNumber") && <span className="text-red-500">*</span>}
             </label>
             <input
               type="text"
@@ -436,11 +511,13 @@ export default function SignupStep1() {
             />
             {errors.panNumber && <p className="text-red-500 text-sm mt-1">{errors.panNumber}</p>}
           </div>
+          )}
 
           {/* Aadhar Number */}
+          {shows("aadhaarNumber") && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Aadhar Number <span className="text-red-500">*</span>
+              Aadhar Number {needs("aadhaarNumber") && <span className="text-red-500">*</span>}
             </label>
             <input
               type="text"
@@ -455,6 +532,7 @@ export default function SignupStep1() {
             />
             {errors.aadharNumber && <p className="text-red-500 text-sm mt-1">{errors.aadharNumber}</p>}
           </div>
+          )}
 
           {/* Referral Code (optional) - hidden when admin turns off Delivery Refer & Earn */}
           {referEarnVisible && (

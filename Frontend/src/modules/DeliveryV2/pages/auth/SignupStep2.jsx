@@ -29,6 +29,18 @@ import {
   prepareUploadFile,
 } from "@/shared/utils/imageCompressor"
 
+import usePublicAppConfig, { fieldRules } from "@food/hooks/usePublicAppConfig"
+import { expiryToIso } from "../../utils/insuranceDate"
+
+// document -> its field in Admin > Partner Onboarding & Rules
+const DOC_RULES = {
+  profilePhoto: { rule: "profilePhoto", label: "Profile Photo" },
+  aadharPhoto: { rule: "aadhaarPhoto", label: "Aadhar Card Photo" },
+  panPhoto: { rule: "panPhoto", label: "PAN Card Photo" },
+  drivingLicensePhoto: { rule: "drivingLicensePhoto", label: "Driving License Photo" },
+  insurancePhoto: { rule: "insuranceCopy", label: "Insurance Copy Photo", isNew: true },
+}
+
 const debugError = (...args) => { }
 
 const createEmptyPreviewState = () =>
@@ -45,7 +57,13 @@ export default function SignupStep2() {
     aadharPhoto: null,
     panPhoto: null,
     drivingLicensePhoto: null,
+    insurancePhoto: null,
   })
+  const onboardingCfg = usePublicAppConfig("delivery_onboarding")
+  const { shows, needs, needsNew } = fieldRules(onboardingCfg)
+  const visibleDocs = DELIVERY_SIGNUP_DOC_TYPES.filter((d) => shows(DOC_RULES[d].rule))
+  const isRequired = (d) => (DOC_RULES[d].isNew ? needsNew(DOC_RULES[d].rule) : needs(DOC_RULES[d].rule))
+  const liveProfileOnly = onboardingCfg?.fields?.profilePhotoLiveOnly?.enabled === true
   const previewUrlsRef = useRef(createEmptyPreviewState())
   const [previewUrls, setPreviewUrls] = useState(createEmptyPreviewState)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -188,8 +206,9 @@ export default function SignupStep2() {
 
     const resolvedDocuments = await getAllSignupDocumentsFromDB()
 
-    const missingDocument = DELIVERY_SIGNUP_DOC_TYPES.find((docType) => !resolvedDocuments[docType])
+    const missingDocument = visibleDocs.find((docType) => isRequired(docType) && !resolvedDocuments[docType])
     if (missingDocument) {
+      toast.error(`${DOC_RULES[missingDocument].label} is required`)
       return
     }
 
@@ -228,22 +247,18 @@ export default function SignupStep2() {
     if (details.panNumber) formData.append("panNumber", details.panNumber)
     if (details.aadharNumber) formData.append("aadharNumber", details.aadharNumber)
 
-    const [
-      profilePhoto,
-      aadharPhoto,
-      panPhoto,
-      drivingLicensePhoto,
-    ] = await Promise.all([
-      prepareUploadFile(resolvedDocuments.profilePhoto, { preset: "profile" }),
-      prepareUploadFile(resolvedDocuments.aadharPhoto),
-      prepareUploadFile(resolvedDocuments.panPhoto),
-      prepareUploadFile(resolvedDocuments.drivingLicensePhoto),
-    ])
+    const prepared = await Promise.all(
+      visibleDocs
+        .filter((d) => resolvedDocuments[d])
+        .map(async (d) => [d, await prepareUploadFile(resolvedDocuments[d], d === "profilePhoto" ? { preset: "profile" } : {})]),
+    )
 
-    formData.append("profilePhoto", profilePhoto)
-    formData.append("aadharPhoto", aadharPhoto)
-    formData.append("panPhoto", panPhoto)
-    formData.append("drivingLicensePhoto", drivingLicensePhoto)
+    if (details.alternatePhone) formData.append("alternatePhone", details.alternatePhone)
+    if (details.insuranceCompany) formData.append("insuranceCompany", details.insuranceCompany)
+    if (details.insurancePolicyNumber) formData.append("insurancePolicyNumber", details.insurancePolicyNumber)
+    const expiry = expiryToIso(details.insuranceExpiry)
+    if (expiry) formData.append("insuranceExpiry", expiry)
+    for (const [field, file] of prepared) formData.append(field, file)
 
     if (fcmToken) {
       formData.append("fcmToken", fcmToken)
@@ -301,7 +316,7 @@ export default function SignupStep2() {
     }
   }
 
-  const DocumentUpload = ({ docType, label, required = true }) => {
+  const DocumentUpload = ({ docType, label, required = true, cameraOnly = false }) => {
     const isUploading = uploading[docType]
     const uploaded = hasUploadedDoc(docType)
 
@@ -351,7 +366,7 @@ export default function SignupStep2() {
             </div>
 
             {!isUploading && (
-              <div className="w-full grid grid-cols-2 gap-2 pb-4">
+              <div className={`w-full grid ${cameraOnly ? "grid-cols-1" : "grid-cols-2"} gap-2 pb-4`}>
                 <button
                   type="button"
                   onClick={() => handleTakeCameraPhoto(docType)}
@@ -360,6 +375,7 @@ export default function SignupStep2() {
                   <Camera className="w-4 h-4" />
                   <span>Take Photo</span>
                 </button>
+                {!cameraOnly && (
                 <button
                   type="button"
                   onClick={() => handlePickFromGallery(docType)}
@@ -368,6 +384,7 @@ export default function SignupStep2() {
                   <ImageIcon className="w-4 h-4" />
                   <span>Gallery</span>
                 </button>
+                )}
               </div>
             )}
 
@@ -396,7 +413,7 @@ export default function SignupStep2() {
     )
   }
 
-  const allDocumentsUploaded = DELIVERY_SIGNUP_DOC_TYPES.every((docType) => hasUploadedDoc(docType))
+  const allDocumentsUploaded = visibleDocs.every((docType) => !isRequired(docType) || hasUploadedDoc(docType))
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -417,10 +434,16 @@ export default function SignupStep2() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <DocumentUpload docType="profilePhoto" label="Profile Photo" required={true} />
-          <DocumentUpload docType="aadharPhoto" label="Aadhar Card Photo" required={true} />
-          <DocumentUpload docType="panPhoto" label="PAN Card Photo" required={true} />
-          <DocumentUpload docType="drivingLicensePhoto" label="Driving License Photo" required={true} />
+          {visibleDocs.map((d) => (
+            <div key={d}>
+              {DocumentUpload({
+                docType: d,
+                label: isRequired(d) ? DOC_RULES[d].label : `${DOC_RULES[d].label} (Optional)`,
+                required: isRequired(d),
+                cameraOnly: d === "profilePhoto" && liveProfileOnly,
+              })}
+            </div>
+          ))}
 
           <button
             type="submit"
