@@ -1029,7 +1029,7 @@ export default function AddressSelectorPage() {
                         latitudeDelta: zoomDelta(16),
                         longitudeDelta: zoomDelta(16),
                       }}
-                      zoomControlEnabled
+                      zoomControlEnabled={false}
                       onMapReady={onMapReady}
                       onRegionChangeComplete={onRegionChangeComplete}
                     />
@@ -1103,7 +1103,7 @@ export default function AddressSelectorPage() {
                 <View style={[s.pinnedBox, ui.pinnedBox]}>
                   <MapPin size={20} color={ui.accent} style={{ marginTop: 2 }} />
                   <View style={{ minWidth: 0, flex: 1 }}>
-                    <Text style={[ui.pinnedLabel, { marginBottom: 4 }]}>PINNNED LOCATION</Text>
+                    <Text style={[ui.pinnedLabel, { marginBottom: 4 }]}>PINNED LOCATION</Text>
                     <Text style={s.pinnedText} numberOfLines={2}>
                       {currentAddress || 'Select a location on map'}
                     </Text>

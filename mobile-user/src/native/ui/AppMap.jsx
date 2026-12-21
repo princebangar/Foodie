@@ -4,6 +4,7 @@
 import React, { forwardRef } from 'react';
 import { Dimensions } from 'react-native';
 import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
+import { useTheme } from '@/theme';
 
 export const toLatLng = (p) => (p ? { latitude: Number(p.lat ?? p.latitude), longitude: Number(p.lng ?? p.longitude) } : null);
 export const toLatLngLiteral = (c) => (c ? { lat: c.latitude, lng: c.longitude } : null);
@@ -19,6 +20,7 @@ export const regionFor = (center, zoom = 15) => {
 };
 
 export const AppMap = forwardRef(function AppMap({ children, ...props }, ref) {
+  const { dark } = useTheme();
   return (
     <MapView
       ref={ref}
@@ -29,6 +31,8 @@ export const AppMap = forwardRef(function AppMap({ children, ...props }, ref) {
       showsBuildings={false}
       showsIndoors={false}
       loadingEnabled
+      // The app's own light/dark choice; without it Google maps follows the phone's dark mode
+      userInterfaceStyle={dark ? 'dark' : 'light'}
       {...props}
     >
       {children}

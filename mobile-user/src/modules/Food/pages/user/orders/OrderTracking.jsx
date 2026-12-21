@@ -829,7 +829,8 @@ const transformOrderForTracking = (apiOrder, previousOrder = null, explicitResta
       name: item.name,
       variantName: item.variantName || '',
       quantity: item.quantity,
-      price: item.price
+      price: item.price,
+      isVeg: item.isVeg !== false
     })) || previousOrder?.items || [],
     total: apiOrder?.pricing?.total || previousOrder?.total || 0,
     // Backend canonical field is orderStatus; keep legacy `status` for UI compatibility.
@@ -2555,8 +2556,8 @@ export default function OrderTracking() {
                   <View style={{ marginTop: sp(2), gap: sp(1) }}>
                     {order?.items?.map((item, index) => (
                       <View key={index} style={{ flexDirection: 'row', alignItems: 'center', gap: sp(2) }}>
-                        <View style={s.vegBox}>
-                          <View style={s.vegDot} />
+                        <View style={[s.vegBox, item.isVeg === false && s.nonVegBox]}>
+                          <View style={[s.vegDot, item.isVeg === false && s.nonVegDot]} />
                         </View>
                         <Text style={s.itemLine}>
                           {item.quantity} x {item.name}
@@ -2695,8 +2696,8 @@ export default function OrderTracking() {
                 {order?.items?.map((item, index) => (
                   <View key={index} style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: sp(4) }}>
                     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: sp(3), flex: 1 }}>
-                      <View style={[s.vegBox, { width: 20, height: 20, marginTop: 2 }]}>
-                        <View style={[s.vegDot, { width: 10, height: 10, borderRadius: 5 }]} />
+                      <View style={[s.vegBox, { width: 20, height: 20, marginTop: 2 }, item.isVeg === false && s.nonVegBox]}>
+                        <View style={[s.vegDot, { width: 10, height: 10, borderRadius: 5 }, item.isVeg === false && s.nonVegDot]} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={s.detailItemName}>{item.name}</Text>
@@ -3025,6 +3026,8 @@ const useStyles = makeStyles((t) => {
     restaurantIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.orange[100], overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
     vegBox: { width: 16, height: 16, borderRadius: 4, borderWidth: 1, borderColor: colors.green[600], alignItems: 'center', justifyContent: 'center' },
     vegDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green[600] },
+    nonVegBox: { borderColor: colors.red[600] },
+    nonVegDot: { backgroundColor: colors.red[600] },
     itemLine: { fontSize: 14, lineHeight: 20, color: d ? colors.gray[400] : colors.gray[600], flexShrink: 1 },
     cancelBtn: { width: '100%', height: 48, borderRadius: 14, backgroundColor: colors.red[600], borderColor: colors.red[600] },
     cancelHint: { fontSize: 10, lineHeight: 14, color: colors.gray[400], textAlign: 'center', paddingHorizontal: sp(4) },

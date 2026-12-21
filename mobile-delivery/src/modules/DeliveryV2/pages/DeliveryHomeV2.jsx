@@ -1638,7 +1638,8 @@ const styles = StyleSheet.create({
   batteryBtnMainText: { color: deliveryTheme.primary, fontWeight: '800', fontSize: 12 },
   batteryBtn: { borderRadius: 9999, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1, borderColor: alpha(colors.white, 0.3) },
   batteryBtnText: { color: colors.white, fontWeight: '700', fontSize: 12 },
-  systemCard: { backgroundColor: alpha(colors.white, 0.05), borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: deliveryTheme.border, ...roundedShadow },
+  // no shadow: Android draws it as a dark box behind a see-through card
+  systemCard: { backgroundColor: alpha(colors.white, 0.05), borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: deliveryTheme.border },
   systemRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   systemDotWrap: { width: 40, height: 40, backgroundColor: deliveryTheme.primarySoft, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   systemDot: { width: 8, height: 8, borderRadius: 4 },

@@ -1257,6 +1257,8 @@ function OrdersMainInner() {
   const [showVerifyTakeawayPopup, setShowVerifyTakeawayPopup] = useState(false);
   const [verifyingOrder, setVerifyingOrder] = useState(null);
   const [takeawayOtpInput, setTakeawayOtpInput] = useState('');
+  // shown inside the popup: a toast is drawn behind the open dialog
+  const [takeawayOtpError, setTakeawayOtpError] = useState('');
   const [isSubmittingVerifyTakeaway, setIsSubmittingVerifyTakeaway] = useState(false);
   const otpInputRef = useRef(null);
   const [isAcceptingOrder, setIsAcceptingOrder] = useState(false);
@@ -2058,6 +2060,7 @@ function OrdersMainInner() {
     }
     setVerifyingOrder(order);
     setTakeawayOtpInput('');
+    setTakeawayOtpError('');
     setShowVerifyTakeawayPopup(true);
   };
 
@@ -2077,7 +2080,11 @@ function OrdersMainInner() {
       setTakeawayOtpInput('');
     } catch (error) {
       debugError('Error verifying takeaway order:', error);
-      toast.error(error.response?.data?.message || 'Invalid OTP');
+      setTakeawayOtpError(
+        error.response?.data?.message === 'Invalid OTP'
+          ? 'Wrong OTP. Ask the customer for the code in their Foodie app.'
+          : error.response?.data?.message || 'Could not verify. Check your internet and try again.',
+      );
       // Clear input and refocus so restaurant can retry quickly
       setTakeawayOtpInput('');
       setTimeout(() => otpInputRef.current?.focus(), 50);
@@ -2623,8 +2630,12 @@ function OrdersMainInner() {
               <OtpInput
                 inputRef={otpInputRef}
                 value={takeawayOtpInput}
-                onChangeText={(v) => setTakeawayOtpInput(v.replace(/\D/g, '').slice(0, 4))}
+                onChangeText={(v) => {
+                  setTakeawayOtpInput(v.replace(/\D/g, '').slice(0, 4));
+                  if (v) setTakeawayOtpError('');
+                }}
               />
+              {takeawayOtpError ? <Text style={s.otpError}>{takeawayOtpError}</Text> : null}
             </View>
 
             {/* Actions */}
@@ -2955,7 +2966,7 @@ function NewOrderPopupBody({
               </View>
             )}
           </View>
-          <Text style={[s.xsGray, { marginTop: 2 }]}>{order.restaurantName || 'Restaurant'}</Text>
+          <Text style={[s.xsGray, { marginTop: 2 }]}>{order.restaurantName || order.customerName || order.userId?.name || 'New order'}</Text>
         </View>
         <Pressable onPress={onToggleMute} accessibilityLabel={isMuted ? 'Unmute' : 'Mute'} style={({ pressed }) => [s.muteBtn, pressed && { backgroundColor: colors.gray[100] }]}>
           {isMuted ? <VolumeX size={20} color={colors.gray[700]} /> : <Volume2 size={20} color={colors.gray[700]} />}
@@ -3219,7 +3230,7 @@ function OrderDetailsBody({ order: selectedOrder, onClose }) {
         ) : null}
         <Text style={s.detMetaText}>
           Payment:{' '}
-          <Text style={[s.detMetaText, { fontWeight: '700', color: isCod ? restaurantTheme.primaryStrong : colors.black }]}>{isCod ? 'Cash on Delivery' : 'Paid online'}</Text>
+          <Text style={[s.detMetaText, { fontWeight: '700', color: isCod ? restaurantTheme.primaryStrong : colors.black }]}>{isCod ? (selectedOrder.type === 'Takeaway' ? 'Cash at pickup' : 'Cash on Delivery') : 'Paid online'}</Text>
         </Text>
       </View>
 
@@ -4101,6 +4112,7 @@ const s = StyleSheet.create({
   cashValue: { fontSize: 30, lineHeight: 36, fontWeight: '900', color: colors.amber[800], marginTop: 2 },
   paidBox: { borderRadius: 16, backgroundColor: colors.emerald[50], borderWidth: 1, borderColor: colors.emerald[200], paddingHorizontal: sp(4), paddingVertical: sp(2), alignItems: 'center' },
   paidLabel: { fontSize: 10, lineHeight: 14, fontWeight: '900', letterSpacing: 1, color: restaurantTheme.primaryStrong },
+  otpError: { fontSize: 12, lineHeight: 18, fontWeight: '600', color: colors.red[600], textAlign: 'center', marginTop: sp(2) },
   otpInputLabel: { fontSize: 10, lineHeight: 14, fontWeight: '900', color: colors.slate[400], letterSpacing: 1, marginBottom: sp(3), textAlign: 'center' },
   otpInput: {
     width: '100%',

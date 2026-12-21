@@ -43,6 +43,8 @@ export const AppMap = forwardRef(function AppMap({ children, ...props }, ref) {
       showsBuildings={false}
       showsIndoors={false}
       loadingEnabled
+      // Without this Google maps turns dark with the phone, even while the app itself is light
+      userInterfaceStyle="light"
       {...props}
       customMapStyle={dark ? DARK_MAP : props.customMapStyle}
     >

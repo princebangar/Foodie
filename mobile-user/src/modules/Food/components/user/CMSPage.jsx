@@ -289,7 +289,7 @@ export default function CMSPage({
                   <TicketCheck size={24} color={RED} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.contactTitle}>Raise a support ticket</Text>
+                  <Text style={[s.contactTitle, { textAlign: "left" }]}>Raise a support ticket</Text>
                   <Text style={s.ticketText}>Tell us about a problem with an order or the app and track our reply.</Text>
                 </View>
                 <ChevronRight size={20} color={RED} />

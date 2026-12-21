@@ -9,7 +9,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ActivityIndicator, Animated, Dimensions, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ShieldCheck, DollarSign, CheckCircle2,
+  ShieldCheck, IndianRupee, CheckCircle2,
   QrCode, X, RefreshCw, Package,
 } from 'lucide-react-native';
 import { AppImage, Dialog, Text, TextInput, useBottomNavSpace } from '@/native/ui';
@@ -302,7 +302,7 @@ const PaymentModal = ({ order, otpString, onComplete, onClose }) => {
         <View style={styles.stepHeader}>
           <View style={styles.stepHeaderLeft}>
             <View style={[styles.stepIcon, isPaid ? styles.stepIconOk : styles.stepIconAmber]}>
-              <DollarSign size={28} color={isPaid ? deliveryTheme.primary : colors.amber[600]} />
+              <IndianRupee size={28} color={isPaid ? deliveryTheme.primary : colors.amber[600]} />
             </View>
             <View>
               <Text style={styles.stepTitle}>Collect Payment</Text>
@@ -346,7 +346,7 @@ const PaymentModal = ({ order, otpString, onComplete, onClose }) => {
                 onPress={handleCashSelection}
                 style={[styles.payBtn, isCashPayment ? styles.payBtnCash : styles.payBtnIdle]}
               >
-                <DollarSign size={20} color={isCashPayment ? colors.white : colors.amber[800]} />
+                <IndianRupee size={20} color={isCashPayment ? colors.white : colors.amber[800]} />
                 <Text style={[styles.payBtnText, { color: isCashPayment ? colors.white : colors.amber[800] }]}>Cash Payment</Text>
               </Pressable>
             </View>

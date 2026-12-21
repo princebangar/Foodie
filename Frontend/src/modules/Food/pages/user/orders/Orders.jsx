@@ -878,7 +878,7 @@ Order again from this restaurant in the ${companyName} app.`
                       </span>
                       <span className="hidden sm:inline text-gray-300 dark:text-gray-700">•</span>
                       <span className="font-semibold text-gray-700 dark:text-gray-300">
-                        {order.payment?.method === 'cash' || order.payment?.method === 'cod' ? 'Cash on Delivery' :
+                        {order.payment?.method === 'cash' || order.payment?.method === 'cod' ? (order.orderType === 'takeaway' ? 'Cash at pickup' : 'Cash on Delivery') :
                           order.payment?.method === 'wallet' ? 'Wallet' : 'Online'}
                       </span>
                       {order.payment?.status && (

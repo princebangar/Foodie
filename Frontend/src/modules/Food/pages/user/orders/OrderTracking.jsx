@@ -773,7 +773,8 @@ const transformOrderForTracking = (apiOrder, previousOrder = null, explicitResta
       name: item.name,
       variantName: item.variantName || '',
       quantity: item.quantity,
-      price: item.price
+      price: item.price,
+      isVeg: item.isVeg !== false
     })) || previousOrder?.items || [],
     total: apiOrder?.pricing?.total || previousOrder?.total || 0,
     // Backend canonical field is orderStatus; keep legacy `status` for UI compatibility.
@@ -2744,8 +2745,8 @@ export default function OrderTracking() {
                 <div className="mt-2 space-y-1">
                   {order?.items?.map((item, index) => (
                     <div key={index} className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                      <span className="w-4 h-4 rounded border border-green-600 flex items-center justify-center">
-                        <span className="w-2 h-2 rounded-full bg-green-600" />
+                      <span className={`w-4 h-4 rounded border ${item.isVeg === false ? "border-red-600" : "border-green-600"} flex items-center justify-center`}>
+                        <span className={`w-2 h-2 rounded-full ${item.isVeg === false ? "bg-red-600" : "bg-green-600"}`} />
                       </span>
                       <span>{item.quantity} x {item.name}{item.variantName ? ` (${item.variantName})` : ""}</span>
                     </div>
@@ -2902,8 +2903,8 @@ export default function OrderTracking() {
                 {order?.items?.map((item, index) => (
                   <div key={index} className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-3 flex-1">
-                      <div className="w-5 h-5 rounded border border-green-600 flex items-center justify-center mt-0.5 shrink-0">
-                        <div className="w-2.5 h-2.5 rounded-full bg-green-600" />
+                      <div className={`w-5 h-5 rounded border ${item.isVeg === false ? "border-red-600" : "border-green-600"} flex items-center justify-center mt-0.5 shrink-0`}>
+                        <div className={`w-2.5 h-2.5 rounded-full ${item.isVeg === false ? "bg-red-600" : "bg-green-600"}`} />
                       </div>
                       <div className="flex-1">
                         <p className="font-semibold text-gray-900 leading-tight">{item.name}</p>

@@ -736,7 +736,7 @@ Order again from this restaurant in the ${companyName} app.`
                 <Text style={s.placedText}>Placed: {formatDate(order.createdAt)}</Text>
               </View>
               <Text style={s.placedPlain}>
-                {order.payment?.method === "cash" || order.payment?.method === "cod" ? "Cash on Delivery" : order.payment?.method === "wallet" ? "Wallet" : "Online"}
+                {order.payment?.method === "cash" || order.payment?.method === "cod" ? (order.orderType === "takeaway" ? "Cash at pickup" : "Cash on Delivery") : order.payment?.method === "wallet" ? "Wallet" : "Online"}
               </Text>
               {!!order.payment?.status && (
                 <View style={[s.payPill, { backgroundColor: pill(payTone).bg, borderColor: pill(payTone).border }]}>
@@ -1034,7 +1034,7 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: 8,
     ...shadow.sm,
   },
-  searchInput: { flex: 1, marginLeft: 12, fontSize: 16, lineHeight: 22, color: t.dark ? colors.gray[300] : colors.gray[600] },
+  searchInput: { flex: 1, marginLeft: 12, paddingVertical: 0, fontSize: 16, textAlignVertical: 'center', includeFontPadding: false, color: t.dark ? colors.gray[300] : colors.gray[600] },
   noMatch: {
     backgroundColor: t.dark ? "#121212" : colors.white,
     borderRadius: 14,

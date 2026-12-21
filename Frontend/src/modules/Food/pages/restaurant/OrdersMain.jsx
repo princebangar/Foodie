@@ -3495,7 +3495,7 @@ function OrdersMainInner() {
                         </span>
                         <span
                           className={`text-sm font-semibold ${isCod ? "text-amber-600" : "text-green-600"}`}>
-                          {isCod ? "Cash on Delivery" : "Paid"}
+                          {isCod ? ((popupOrder || newOrder)?.orderType === "takeaway" ? "Cash at pickup" : "Cash on Delivery") : "Paid"}
                         </span>
                       </div>
                     );
@@ -4061,7 +4061,7 @@ function OrdersMainInner() {
                       Payment:{" "}
                       <span
                         className={`font-bold ${isCod ? "text-amber-700" : "text-black"}`}>
-                        {isCod ? "Cash on Delivery" : "Paid online"}
+                        {isCod ? (selectedOrder.type === "Takeaway" ? "Cash at pickup" : "Cash on Delivery") : "Paid online"}
                       </span>
                     </span>
                   );
