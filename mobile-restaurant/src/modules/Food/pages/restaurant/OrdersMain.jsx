@@ -1605,6 +1605,8 @@ function OrdersMainInner() {
 
   const activePopupOrder = popupOrder || newOrder;
   const activePopupOrderId = resolveOrderActionId(activePopupOrder);
+  const activePopupOrderIdRef = useRef(null);
+  activePopupOrderIdRef.current = activePopupOrderId;
   const isCurrentOrderMuted = activePopupOrderId ? mutedOrderIds.has(activePopupOrderId) : false;
 
   // Check for confirmed orders that haven't been shown in popup yet
@@ -1614,6 +1616,16 @@ function OrdersMainInner() {
       try {
         const response = await restaurantAPI.getOrders();
         if (response.data?.success && response.data.data?.orders) {
+          // Accepted or cancelled elsewhere while this app was in the background (the socket misses that update):
+          // close its popup here, otherwise it keeps asking to accept a finished order.
+          const waitingIds = [activePopupOrderIdRef.current, ...orderQueueRef.current.map((o) => resolveOrderActionId(o))].filter(Boolean);
+          response.data.data.orders.forEach((order) => {
+            const id = resolveOrderActionId(order);
+            const rawStatus = String(order.orderStatus || '').toLowerCase();
+            if (!rawStatus || rawStatus === 'created' || rawStatus === 'pending' || !waitingIds.includes(id)) return;
+            window.dispatchEvent(new CustomEvent('restaurantOrderStatusUpdate', { detail: { orderMongoId: id, orderStatus: rawStatus } }));
+          });
+
           const targetOrders = response.data.data.orders.filter((order) => {
             if (hasOrderBeenShown(order)) return false;
 
